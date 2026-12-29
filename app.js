@@ -1012,14 +1012,14 @@
   });
 
   async function copyStoppageLink() {
-    // Prefer configured Google Sheet Work Stoppage tab link; fallback to dashboard URL.
-    var link = (CFG.SHEET_TABS && CFG.SHEET_TABS.WORK_STOPPAGE) || CFG.SHEET_URL || '';
+    // Single stable shareable link — does NOT change with the selected aircraft or on refresh.
+    // Priority: explicit SHAREABLE_LINK > Work Stoppage sheet tab link > sheet URL > dashboard Work Stoppage view.
+    var tabs = CFG.SHEET_TABS || {};
+    var link = String(CFG.SHAREABLE_LINK || '').trim() ||
+               String(tabs.WORK_STOPPAGE || '').trim() ||
+               String(CFG.SHEET_URL || '').trim();
     if (!link) {
-      // Build a shareable dashboard link to this view
-      var url = new URL(window.location.href);
-      url.searchParams.set('tab', 'stoppage');
-      url.searchParams.set('ac', state.selectedReg);
-      link = url.toString();
+      link = window.location.origin + window.location.pathname + '?tab=stoppage';
     }
     try {
       await navigator.clipboard.writeText(link);

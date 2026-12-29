@@ -15,6 +15,11 @@ window.APP_CONFIG = {
   // Example: "https://docs.google.com/spreadsheets/d/XXXX/edit"
   SHEET_URL: "",
 
+  // Fixed link returned by "Copy shareable link" in the Work Stoppage tab.
+  // Paste the exact link you have already shared (Google Sheet Work Stoppage tab or
+  // GitHub Pages URL). Leave empty to use the Work Stoppage tab's Google Sheet link automatically.
+  SHAREABLE_LINK: "",
+
   // Optional: tab/gid links (if you want "Open Sheet" to jump to a specific tab).
   // Leave empty to use SHEET_URL.
   SHEET_TABS: {
