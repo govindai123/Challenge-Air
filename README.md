@@ -4,8 +4,13 @@ Responsive (desktop + mobile) web dashboard for Challenge Air's two aircraft und
 
 | A/C Reg. | MSN |
 |---|---|
-| `2TJEU` | `35157` |
-| `2TJET` | `35160` |
+| `2TJEU` | `35160` |
+| `2TJET` | `35157` |
+
+### Roles (from the `User` tab)
+The `User` tab in the Google Sheet defines users (column B = Name, column C = Role: `admin` / `viewer`).
+- **Viewer (default)**: can view all metrics/tables, print the Work Stoppage report, and copy its shareable link. The **Create Additional WO** tab and Add-record buttons are hidden.
+- **Admin**: sign in with your exact name from the `User` tab + `ADMIN_PIN` (set in `Code.gs`). Unlocks **Create Additional WO**, Material entry, and Maintenance entry. The backend re-checks the role against the `User` tab before every write, so viewers cannot save records even by calling the API directly.
 
 - **Frontend:** static HTML/CSS/JS — deployable on **GitHub Pages**
 - **Backend:** Google Sheets (`Challenge Air.XLSX`) via **Google Apps Script** Web App (no OAuth library, no server to host)

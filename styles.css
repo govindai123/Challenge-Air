@@ -234,6 +234,11 @@ img, svg { display: block; }
 .meta-label { color: var(--ink-muted); }
 .meta-value { color: var(--ink); font-weight: 600; text-align: right; }
 
+/* Role-gated items: hidden until admin signs in */
+.admin-only-nav, .admin-only { display: none !important; }
+body.is-admin .admin-only-nav { display: flex !important; }
+body.is-admin .admin-only { display: inline-flex !important; }
+
 /* Sidebar nav */
 .sidebar-nav { display: flex; flex-direction: column; gap: 6px; }
 .nav-item {

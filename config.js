@@ -26,8 +26,8 @@ window.APP_CONFIG = {
 
   // Aircraft master (used by the UI)
   AIRCRAFT: [
-    { reg: "2TJEU", msn: "35157" },
-    { reg: "2TJET", msn: "35160" }
+    { reg: "2TJEU", msn: "35160" },
+    { reg: "2TJET", msn: "35157" }
   ],
 
   // Admin PIN for demo mode only. For production, enforce PIN in Apps Script (Code.gs).

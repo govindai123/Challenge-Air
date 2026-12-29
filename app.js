@@ -9,8 +9,8 @@
 
   var CFG = window.APP_CONFIG || {};
   var AIRCRAFT = CFG.AIRCRAFT || [
-    { reg: '2TJEU', msn: '35157' },
-    { reg: '2TJET', msn: '35160' }
+    { reg: '2TJEU', msn: '35160' },
+    { reg: '2TJET', msn: '35157' }
   ];
 
   // -------------------- State --------------------
@@ -18,6 +18,7 @@
     selectedReg: (AIRCRAFT[0] && AIRCRAFT[0].reg) || '2TJEU',
     activeTab: 'overview',
     isAdmin: false,
+    role: 'viewer',
     adminUser: '',
     loading: false,
     // Data arrays from backend (or demo)
@@ -634,9 +635,11 @@
       if (state.isAdmin) {
         // sign out
         state.isAdmin = false;
+        state.role = 'viewer';
         state.adminUser = '';
         syncAdminUi();
-        toast('Signed out of admin mode.', 'info');
+        if (state.activeTab === 'wo') setActiveTab('overview');
+        toast('Signed out. Viewer access active.', 'info');
         return;
       }
       openModal('adminModal');
@@ -694,6 +697,7 @@
   }
 
   function setActiveTab(tab) {
+    if (tab === 'wo' && !state.isAdmin) tab = 'overview';
     state.activeTab = tab;
     qa('.nav-item[data-tab]').forEach(function (btn) {
       btn.classList.toggle('active', btn.getAttribute('data-tab') === tab);
@@ -742,8 +746,15 @@
   }
 
   function syncAdminUi() {
-    $('adminBtnLabel').textContent = state.isAdmin ? ('Admin: ' + state.adminUser) : 'Admin login';
     document.body.classList.toggle('is-admin', state.isAdmin);
+    if (state.isAdmin) {
+      $('adminBtnLabel').textContent = 'Admin: ' + state.adminUser;
+    } else if (state.adminUser) {
+      $('adminBtnLabel').textContent = 'Viewer: ' + state.adminUser;
+    } else {
+      $('adminBtnLabel').textContent = 'Sign in';
+    }
+    // Visibility of .admin-only-nav and .admin-only is controlled by body.is-admin in CSS.
   }
 
   async function handleAdminLogin(e) {
@@ -762,12 +773,14 @@
       try {
         var res = await apiPost({ action: 'login', userId: id, pin: pin });
         if (res && res.ok) {
-          state.isAdmin = true;
+          state.role = (res.role || 'viewer').toLowerCase();
+          state.isAdmin = state.role === 'admin';
           state.adminUser = res.userId || id;
           closeModal('adminModal');
           $('adminForm').reset();
           syncAdminUi();
-          toast('Signed in as ' + state.adminUser + '.', 'success');
+          if (state.activeTab === 'wo' && !state.isAdmin) setActiveTab('overview');
+          toast('Signed in as ' + state.adminUser + ' (' + state.role + ').', 'success');
         } else {
           showFormMsg(msg, (res && res.error) || 'Invalid credentials.', 'error');
         }
@@ -775,18 +788,16 @@
         showFormMsg(msg, 'Login failed: ' + err.message, 'error');
       }
     } else {
-      // Demo mode
+      // Demo mode: demo admin PIN grants admin; any other PIN grants viewer.
       var demoPin = String(CFG.DEMO_ADMIN_PIN || '1234');
-      if (pin === demoPin) {
-        state.isAdmin = true;
-        state.adminUser = id;
-        closeModal('adminModal');
-        $('adminForm').reset();
-        syncAdminUi();
-        toast('Signed in (demo mode) as ' + state.adminUser + '.', 'success');
-      } else {
-        showFormMsg(msg, 'Invalid demo PIN. (Default demo PIN: 1234)', 'error');
-      }
+      state.role = (pin === demoPin) ? 'admin' : 'viewer';
+      state.isAdmin = state.role === 'admin';
+      state.adminUser = id;
+      closeModal('adminModal');
+      $('adminForm').reset();
+      syncAdminUi();
+      if (state.activeTab === 'wo' && !state.isAdmin) setActiveTab('overview');
+      toast('Signed in (demo mode) as ' + state.adminUser + ' (' + state.role + ').', 'success');
     }
   }
 

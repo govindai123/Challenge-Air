@@ -47,8 +47,8 @@
         <div class="ac-select-wrap">
           <label class="sr-only" for="acSelect">Select aircraft registration</label>
           <select id="acSelect" class="ac-select">
-            <option value="2TJEU">2TJEU &nbsp;·&nbsp; MSN 35157</option>
-            <option value="2TJET">2TJET &nbsp;·&nbsp; MSN 35160</option>
+            <option value="2TJEU">2TJEU &nbsp;·&nbsp; MSN 35160</option>
+            <option value="2TJET">2TJET &nbsp;·&nbsp; MSN 35157</option>
           </select>
           <svg class="ac-select-caret" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="6 9 12 15 18 9"/></svg>
         </div>
@@ -56,7 +56,7 @@
           <div class="ac-card-reg" id="acCardReg">2TJEU</div>
           <div class="ac-card-meta">
             <span class="meta-label">MSN</span>
-            <span class="meta-value" id="acCardMsn">35157</span>
+            <span class="meta-value" id="acCardMsn">35160</span>
           </div>
           <div class="ac-card-meta">
             <span class="meta-label">Customer</span>
@@ -79,7 +79,7 @@
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
           <span>Material Information</span>
         </button>
-        <button class="nav-item" data-tab="wo">
+        <button class="nav-item admin-only-nav" data-tab="wo">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
           <span>Create Additional WO</span>
         </button>
@@ -117,7 +117,7 @@
           <div>
             <p class="eyebrow">Customer view</p>
             <h1 class="page-title">Aircraft status overview</h1>
-            <p class="page-sub">Live maintenance summary for <span class="inline-ac" id="ovAcLabel">2TJEU (MSN 35157)</span> at AIESL.</p>
+            <p class="page-sub">Live maintenance summary for <span class="inline-ac" id="ovAcLabel">2TJEU (MSN 35160)</span> at AIESL.</p>
           </div>
           <div class="page-head-actions">
             <span class="last-sync" id="lastSync">Not synced</span>
@@ -237,7 +237,7 @@
             <div class="panel-body">
               <dl class="detail-list">
                 <div class="detail-row"><dt>Registration</dt><dd id="ovReg">2TJEU</dd></div>
-                <div class="detail-row"><dt>MSN</dt><dd id="ovMsn">35157</dd></div>
+                <div class="detail-row"><dt>MSN</dt><dd id="ovMsn">35160</dd></div>
                 <div class="detail-row"><dt>Customer</dt><dd>Challenge Air</dd></div>
                 <div class="detail-row"><dt>Maintenance facility</dt><dd>AIESL</dd></div>
                 <div class="detail-row"><dt>Data source</dt><dd class="mono">Challenge Air.XLSX (Google Drive)</dd></div>
@@ -253,7 +253,7 @@
           <div>
             <p class="eyebrow">Inventory &amp; procurement</p>
             <h1 class="page-title">Material information</h1>
-            <p class="page-sub">Consumable and part requirements for <span class="inline-ac" id="matAcLabel">2TJEU (MSN 35157)</span>. Data is stored in the <span class="mono">Material Information</span> tab of the Google Sheet.</p>
+            <p class="page-sub">Consumable and part requirements for <span class="inline-ac" id="matAcLabel">2TJEU (MSN 35160)</span>. Data is stored in the <span class="mono">Material Information</span> tab of the Google Sheet.</p>
           </div>
           <div class="page-head-actions">
             <a class="btn btn-ghost" id="matSheetLink" href="#" target="_blank" rel="noopener">
@@ -451,7 +451,7 @@
           <div>
             <p class="eyebrow">Maintenance control</p>
             <h1 class="page-title">Maintenance records</h1>
-            <p class="page-sub">WO and DRC status tracking for <span class="inline-ac" id="maintAcLabel">2TJEU (MSN 35157)</span>. Entries update the <span class="mono">Maintenance</span> tab in the Google Sheet.</p>
+            <p class="page-sub">WO and DRC status tracking for <span class="inline-ac" id="maintAcLabel">2TJEU (MSN 35160)</span>. Entries update the <span class="mono">Maintenance</span> tab in the Google Sheet.</p>
           </div>
           <div class="page-head-actions">
             <a class="btn btn-ghost" id="maintSheetLink" href="#" target="_blank" rel="noopener">
@@ -554,7 +554,7 @@
               <div class="report-print-sub">Work Stoppage Report — Challenge Air</div>
             </div>
             <div class="report-print-meta">
-              <div><span class="rpl">Aircraft:</span> <span id="printStoppageAc">2TJEU (MSN 35157)</span></div>
+              <div><span class="rpl">Aircraft:</span> <span id="printStoppageAc">2TJEU (MSN 35160)</span></div>
               <div><span class="rpl">Generated:</span> <span id="printStoppageDate"></span></div>
             </div>
           </div>
@@ -617,8 +617,8 @@
         <div class="field">
           <label for="matAc">A/C Reg. *</label>
           <select id="matAc" required>
-            <option value="2TJEU">2TJEU (MSN 35157)</option>
-            <option value="2TJET">2TJET (MSN 35160)</option>
+            <option value="2TJEU">2TJEU (MSN 35160)</option>
+            <option value="2TJET">2TJET (MSN 35157)</option>
           </select>
         </div>
         <div class="field">
@@ -702,8 +702,8 @@
         <div class="field">
           <label for="maintAc">A/C Reg. *</label>
           <select id="maintAc" required>
-            <option value="2TJEU">2TJEU (MSN 35157)</option>
-            <option value="2TJET">2TJET (MSN 35160)</option>
+            <option value="2TJEU">2TJEU (MSN 35160)</option>
+            <option value="2TJET">2TJET (MSN 35157)</option>
           </select>
         </div>
         <div class="field">
@@ -757,7 +757,7 @@
         <div>
           <p class="eyebrow">Admin access</p>
           <h2 class="modal-title" id="adminModalTitle">Admin login</h2>
-          <p class="modal-sub">Sign in to add Material and Maintenance records. (Demo: any non-empty ID/PIN works when backend is not connected.)</p>
+          <p class="modal-sub">Enter your name exactly as listed in the <span class="mono">User</span> tab of the Google Sheet. Roles (<span class="mono">admin</span> / <span class="mono">viewer</span>) are taken from that tab. Admin users need the admin PIN; viewers can sign in with any PIN for read-only access.</p>
         </div>
         <button class="icon-btn" type="button" data-close-modal="adminModal" aria-label="Close">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -765,12 +765,12 @@
       </div>
       <form id="adminForm" class="modal-body form-grid form-grid-single" autocomplete="off">
         <div class="field">
-          <label for="adminId">User ID</label>
-          <input type="text" id="adminId" placeholder="e.g. AIESL-ADMIN" required />
+          <label for="adminId">User name (from User tab)</label>
+          <input type="text" id="adminId" placeholder="e.g. Govind Srivastava" required />
         </div>
         <div class="field">
-          <label for="adminPin">PIN / Password</label>
-          <input type="password" id="adminPin" placeholder="Enter PIN" required />
+          <label for="adminPin">PIN</label>
+          <input type="password" id="adminPin" placeholder="Admin PIN (any PIN for viewer)" required />
         </div>
         <div class="form-message" id="adminFormMsg" aria-live="polite"></div>
         <div class="modal-foot">
