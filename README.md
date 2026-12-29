@@ -7,10 +7,13 @@ Responsive (desktop + mobile) web dashboard for Challenge Air's two aircraft und
 | `2TJEU` | `35160` |
 | `2TJET` | `35157` |
 
-### Roles (from the `User` tab)
-The `User` tab in the Google Sheet defines users (column B = Name, column C = Role: `admin` / `viewer`).
-- **Viewer (default)**: can view all metrics/tables, print the Work Stoppage report, and copy its shareable link. The **Create Additional WO** tab and Add-record buttons are hidden.
-- **Admin**: sign in with your exact name from the `User` tab + `ADMIN_PIN` (set in `Code.gs`). Unlocks **Create Additional WO**, Material entry, and Maintenance entry. The backend re-checks the role against the `User` tab before every write, so viewers cannot save records even by calling the API directly.
+### Admin login (from the `User` tab)
+The `User` tab in the Google Sheet defines users by **SAP No.** and **Role** (`admin` / `viewer`). The `SAP No.` column is auto-detected from its header; if your header differs, set `USER_SAP_COL` in `Code.gs` to the column number.
+- **Viewer (default, no login)**: can view all metrics/tables, print the Work Stoppage report, and copy its shareable link. **Create Additional WO** and all admin add/update controls are hidden.
+- **Admin only login**: sign in with your **SAP no.** (from the `User` tab). On the **first login**, enter the one-time password `8888` (`ONE_TIME_PASSWORD` in `Code.gs`) and then set your own permanent password (min 6 characters). The password is stored as a salted SHA-256 hash in Apps Script Properties, not in the sheet.
+- Admin login unlocks **Create Additional WO**, Material entry, Maintenance entry, **Update WO Status**, **Enter DRC Record**, and row-level **Edit** in Maintenance Records. Every backend write validates the signed-in admin session token and re-checks the `admin` role in the `User` tab.
+
+> To reset an admin's password to OTP `8888`, delete the `CA_PWD_<SAPNO>` script property in **Extensions → Apps Script → Project Settings → Script properties**, then sign in again with `8888`.
 
 - **Frontend:** static HTML/CSS/JS — deployable on **GitHub Pages**
 - **Backend:** Google Sheets (`Challenge Air.XLSX`) via **Google Apps Script** Web App (no OAuth library, no server to host)
@@ -41,7 +44,7 @@ Selecting `2TJEU` or `2TJET` updates the whole dashboard and shows:
 | **Overview** | 6 KPI cards, status breakdown bars, aircraft identity |
 | **Material Information** | Displays the `Material Information` register + optional embedded Google Sheet view. Admin can add: Date, A/C, AIESL WO No., Consumable Req., Qty, Consumable Availability Status, Consumable Order Status, Part Req., Part Availability Status, Part Order Status → saves to the Google Sheet |
 | **Create Additional WO** | Form with all fields from `AIESL WO.docx` (WP No., WO No., A/C Reg., Customer, Title/Description, Customer WO Ref., ATA, MSN, ESN, Loc/Position, Referral Manual, Rev. & Date, Skill, Prepared by, Approved by, Date, Special Tool/GSE, Material/Part Details, Work Instruction) with live A4 printable preview and **Print WO** button |
-| **Maintenance Records** | Displays the `Maintenance` register + embedded sheet view. Admin can add: A/C, WO No., WO Status (`Open` / `Under Progress` / `Closed`), Date, DRC Status. Selecting `Under Progress` reveals a required **Reason** box. DRC numbers auto-generate per aircraft (`2TJEU/001`, `2TJET/001`, …) into **column F**; the signed-in user ID is written to **column L** (Signing off) |
+| **Maintenance Records** | Displays the `Maintenance` register + embedded sheet view. Admin can add: A/C, WO No., WO Status (`Open` / `Under Progress` / `Closed`), Date, DRC Status. Selecting `Under Progress` reveals a required **Reason** box. DRC numbers auto-generate per aircraft (`2TJEU/001`, `2TJET/001`, …) into **column F**; the signed-in SAP no. is written to **column L** (Signing off). Admin also gets **Update WO Status** (updates `Maintenance` column D for all rows of a WO), **Enter DRC Record** (creates or updates a DRC record and its status), and an **Edit** button on each row |
 | **Work Stoppage** | Auto-saved `Work Stoppage` sheet listing every WO/DRC whose consumable or part order status is `On Order`, with **Print report** (A4) and **Copy shareable link** |
 
 ---
@@ -55,10 +58,10 @@ The dashboard runs in **Demo mode** out of the box (sample data) so you can prev
 2. Make sure these tabs exist: `WO`, `Maintenance`, `Material Information`. (The script creates `Work Stoppage` automatically.)
 3. Go to **Extensions → Apps Script**.
 4. Replace the contents of `Code.gs` with [`apps-script/Code.gs`](apps-script/Code.gs).
-5. Set `ADMIN_PIN` at the top of the script to a secure PIN, and confirm the column-map constants match your sheet (`WO_COL`, `MAINT_COL`, `MATERIAL_COL`). Leave `SPREADSHEET_ID = ''` if the script is bound to `Challenge Air.XLSX`; otherwise paste the spreadsheet ID from its URL.
-6. Click **Deploy → New deployment → Web app**:
+5. Confirm the `User` tab has a **SAP No.** column (and `Role` = `admin` for admins). If the SAP column header does not contain "SAP", set `USER_SAP_COL` to its column number. Confirm the column-map constants match your sheet (`WO_COL`, `MAINT_COL`, `MATERIAL_COL`). Leave `SPREADSHEET_ID = ''` if the script is bound to `Challenge Air.XLSX`; otherwise paste the spreadsheet ID from its URL. `ONE_TIME_PASSWORD` defaults to `8888`.
+6. Click **Deploy → Manage deployments → Edit → New version** (or **Deploy → New deployment → Web app**) and set:
    - **Execute as:** `Me`
-   - **Who has access:** `Anyone` (or `Anyone within your organization`)
+   - **Who has access:** **`Anyone`** (must be `Anyone` — other options redirect anonymous visitors to a Google sign-in page, which breaks the dashboard API)
 7. Authorize and copy the **Web App URL** (looks like `https://script.google.com/macros/s/AKfycb.../exec`).
 
 ### Step 2 — Configure the frontend
@@ -69,7 +72,7 @@ API_BASE_URL: "https://script.google.com/macros/s/AKfycb.../exec",
 SHEET_URL:    "https://docs.google.com/spreadsheets/d/<SHEET_ID>/edit",
 ```
 
-Optional: `SHEET_TABS` for direct tab links, `AUTO_REFRESH_MS` for polling, `DEMO_ADMIN_PIN` for demo-mode login.
+Optional: `SHEET_TABS` for direct tab links, `AUTO_REFRESH_MS` for polling, `SHAREABLE_LINK` for a fixed Work Stoppage link, `DEMO_OTP` for demo-mode first login.
 
 ### Step 3 — Publish to GitHub
 1. Create a new public/private repository on GitHub (e.g. `challenge-air-aiesl-dashboard`).
@@ -85,7 +88,7 @@ Optional: `SHEET_TABS` for direct tab links, `AUTO_REFRESH_MS` for polling, `DEM
 3. In the repo: **Settings → Pages → Build and deployment → Deploy from a branch → `main` / `(root)`**.
 4. Share the GitHub Pages URL with the customer.
 
-> **Security note:** The admin PIN is enforced by the Apps Script backend for write actions. For stronger protection, replace `ADMIN_PIN` comparison with Google Workspace user identity via `Session.getActiveUser().getEmail()` and an allowlist of admin emails.
+> **Security note:** Admin authentication is enforced server-side: SAP no. + role from the `User` tab, one-time password `8888` with mandatory first-login password change, salted SHA-256 password hashes, and short-lived session tokens checked for every write. For stronger protection, also verify Google Workspace identity via `Session.getActiveUser().getEmail()`.
 
 ---
 

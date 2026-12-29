@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=4" />
+  <link rel="stylesheet" href="styles.css?v=5" />
 </head>
 <body>
   <!-- Top bar -->
@@ -459,6 +459,14 @@
               Open Google Sheet
             </a>
             <button class="btn btn-ghost" id="btnMaintEmbed" type="button">Show sheet view</button>
+            <button class="btn btn-ghost admin-only" id="btnUpdateWoStatus" type="button">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+              Update WO Status
+            </button>
+            <button class="btn btn-ghost admin-only" id="btnAddDrc" type="button">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+              Enter DRC Record
+            </button>
             <button class="btn btn-primary admin-only" id="btnAddMaint" type="button">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
               Add maintenance record
@@ -504,6 +512,7 @@
                   <th>DRC Status</th>
                   <th>Reason (Under Progress)</th>
                   <th>Signed off (User)</th>
+                  <th class="admin-only-col">Action</th>
                 </tr>
               </thead>
               <tbody id="maintTableBody">
@@ -749,6 +758,119 @@
     </div>
   </div>
 
+  <!-- UPDATE WO STATUS MODAL (ADMIN ONLY) -->
+  <div class="modal" id="woStatusModal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="woStatusModalTitle">
+    <div class="modal-backdrop" data-close-modal="woStatusModal"></div>
+    <div class="modal-panel">
+      <div class="modal-head">
+        <div>
+          <p class="eyebrow">Maintenance control · Admin</p>
+          <h2 class="modal-title" id="woStatusModalTitle">Update WO Status</h2>
+          <p class="modal-sub">Updates the WO status in the <span class="mono">Maintenance</span> tab (column D) for the selected A/C and WO No.</p>
+        </div>
+        <button class="icon-btn" type="button" data-close-modal="woStatusModal" aria-label="Close">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="woStatusForm" class="modal-body form-grid" autocomplete="off">
+        <div class="field">
+          <label for="wsAc">A/C Reg. *</label>
+          <select id="wsAc" required></select>
+        </div>
+        <div class="field">
+          <label for="wsWoNo">WO No. *</label>
+          <input type="text" id="wsWoNo" list="wsWoList" required placeholder="Select or type WO number" />
+          <datalist id="wsWoList"></datalist>
+        </div>
+        <div class="field">
+          <label for="wsStatus">WO Status *</label>
+          <select id="wsStatus" required>
+            <option value="Open">Open</option>
+            <option value="Under Progress">Under Progress</option>
+            <option value="Closed">Closed</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="wsDate">Date</label>
+          <input type="date" id="wsDate" />
+        </div>
+        <div class="field field-full" id="wsReasonWrap" style="display:none;">
+          <label for="wsReason">Reason for Under Progress *</label>
+          <textarea id="wsReason" rows="3" placeholder="Enter reason why WO is under progress"></textarea>
+        </div>
+        <div class="form-message field-full" id="wsFormMsg" aria-live="polite"></div>
+        <div class="modal-foot field-full">
+          <button type="button" class="btn btn-ghost" data-close-modal="woStatusModal">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="wsSaveBtn">Update WO Status</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- DRC RECORDS MODAL (ADMIN ONLY) -->
+  <div class="modal" id="drcModal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="drcModalTitle">
+    <div class="modal-backdrop" data-close-modal="drcModal"></div>
+    <div class="modal-panel">
+      <div class="modal-head">
+        <div>
+          <p class="eyebrow">DRC control · Admin</p>
+          <h2 class="modal-title" id="drcModalTitle">Enter DRC Record</h2>
+          <p class="modal-sub">Enter a new DRC or update an existing DRC record in the <span class="mono">Maintenance</span> tab. DRC numbers auto-generate per aircraft when left blank.</p>
+        </div>
+        <button class="icon-btn" type="button" data-close-modal="drcModal" aria-label="Close">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="drcForm" class="modal-body form-grid" autocomplete="off">
+        <div class="field">
+          <label for="drcAc">A/C Reg. *</label>
+          <select id="drcAc" required></select>
+        </div>
+        <div class="field">
+          <label for="drcWoNo">WO No. *</label>
+          <input type="text" id="drcWoNo" list="drcWoList" required placeholder="Select or type WO number" />
+          <datalist id="drcWoList"></datalist>
+        </div>
+        <div class="field">
+          <label for="drcWoStatus">WO Status</label>
+          <select id="drcWoStatus">
+            <option value="">Keep existing / Open</option>
+            <option value="Open">Open</option>
+            <option value="Under Progress">Under Progress</option>
+            <option value="Closed">Closed</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="drcStatusInput">DRC Status *</label>
+          <select id="drcStatusInput" required>
+            <option value="">Select status</option>
+            <option value="Open">Open</option>
+            <option value="Under Progress">Under Progress</option>
+            <option value="Closed">Closed</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="drcNoInput">DRC No.</label>
+          <input type="text" id="drcNoInput" placeholder="Auto-generated (e.g. 2TJEU/001)" />
+        </div>
+        <div class="field">
+          <label for="drcDate">Date</label>
+          <input type="date" id="drcDate" />
+        </div>
+        <div class="field field-full" id="drcReasonWrap" style="display:none;">
+          <label for="drcReason">Reason for Under Progress *</label>
+          <textarea id="drcReason" rows="3" placeholder="Enter reason why WO/DRC is under progress"></textarea>
+        </div>
+        <p class="field-full muted-note" style="margin-top:-4px;">The signed-off user will be recorded as your SAP no. when saved.</p>
+        <div class="form-message field-full" id="drcFormMsg" aria-live="polite"></div>
+        <div class="modal-foot field-full">
+          <button type="button" class="btn btn-ghost" data-close-modal="drcModal">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="drcSaveBtn">Save DRC Record</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- ADMIN LOGIN MODAL -->
   <div class="modal" id="adminModal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="adminModalTitle">
     <div class="modal-backdrop" data-close-modal="adminModal"></div>
@@ -757,25 +879,38 @@
         <div>
           <p class="eyebrow">Admin access</p>
           <h2 class="modal-title" id="adminModalTitle">Admin login</h2>
-          <p class="modal-sub">Enter your name exactly as listed in the <span class="mono">User</span> tab of the Google Sheet. Roles (<span class="mono">admin</span> / <span class="mono">viewer</span>) are taken from that tab. Admin users need the admin PIN; viewers can sign in with any PIN for read-only access.</p>
+          <p class="modal-sub">Admin login only. Use your <strong>SAP no.</strong> from the <span class="mono">User</span> tab. On first login enter the one-time password <span class="mono">8888</span>, then set your own password.</p>
         </div>
         <button class="icon-btn" type="button" data-close-modal="adminModal" aria-label="Close">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
       <form id="adminForm" class="modal-body form-grid form-grid-single" autocomplete="off">
-        <div class="field">
-          <label for="adminId">User name (from User tab)</label>
-          <input type="text" id="adminId" placeholder="e.g. Govind Srivastava" required />
+        <div class="form-step" id="adminLoginStep">
+          <div class="field">
+            <label for="adminId">SAP No. (from User tab)</label>
+            <input type="text" id="adminId" placeholder="Enter SAP no." required />
+          </div>
+          <div class="field">
+            <label for="adminPin">Password / One-time password</label>
+            <input type="password" id="adminPin" placeholder="First login OTP: 8888" required />
+          </div>
         </div>
-        <div class="field">
-          <label for="adminPin">PIN</label>
-          <input type="password" id="adminPin" placeholder="Admin PIN (any PIN for viewer)" required />
+        <div class="form-step" id="adminPwdStep" hidden>
+          <p class="muted-note">One-time password verified. Set your permanent password to continue.</p>
+          <div class="field">
+            <label for="adminNewPwd">New password (min 6 characters)</label>
+            <input type="password" id="adminNewPwd" minlength="6" autocomplete="new-password" />
+          </div>
+          <div class="field">
+            <label for="adminConfirmPwd">Confirm new password</label>
+            <input type="password" id="adminConfirmPwd" minlength="6" autocomplete="new-password" />
+          </div>
         </div>
         <div class="form-message" id="adminFormMsg" aria-live="polite"></div>
         <div class="modal-foot">
           <button type="button" class="btn btn-ghost" data-close-modal="adminModal">Cancel</button>
-          <button type="submit" class="btn btn-primary">Sign in</button>
+          <button type="submit" class="btn btn-primary" id="adminSubmitBtn">Sign in</button>
         </div>
       </form>
     </div>
@@ -816,7 +951,7 @@
 
   <div class="toast-wrap" id="toastWrap" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="config.js?v=4"></script>
-  <script src="app.js?v=4"></script>
+  <script src="config.js?v=5"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>

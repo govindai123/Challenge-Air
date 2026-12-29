@@ -19,7 +19,12 @@
     activeTab: 'overview',
     isAdmin: false,
     role: 'viewer',
-    adminUser: '',
+    adminUser: '',   // SAP no. of signed-in admin
+    adminName: '',
+    adminToken: '',
+    pendingOtpToken: '',
+    pendingSap: '',
+    editingDrcRow: 0,
     loading: false,
     // Data arrays from backend (or demo)
     wo: [],           // WO tab rows
@@ -117,11 +122,18 @@
   }
   function hasBackend() { return !!(CFG.API_BASE_URL && String(CFG.API_BASE_URL).trim()); }
   // -------------------- API --------------------
+  function ensureJson(res) {
+    var ct = res.headers.get('content-type') || '';
+    if (ct.indexOf('application/json') === -1 && ct.indexOf('text/javascript') === -1) {
+      throw new Error('Backend is not reachable anonymously. In Apps Script redeploy as "Who has access: Anyone".');
+    }
+    return res.json();
+  }
   async function apiGet(action) {
     var url = CFG.API_BASE_URL + '?action=' + encodeURIComponent(action);
     var res = await fetch(url, { method: 'GET' });
     if (!res.ok) throw new Error('Request failed (' + res.status + ')');
-    return res.json();
+    return ensureJson(res);
   }
   // Use text/plain body to avoid CORS preflight issues with Apps Script.
   async function apiPost(payload) {
@@ -131,7 +143,12 @@
       body: JSON.stringify(payload)
     });
     if (!res.ok) throw new Error('Request failed (' + res.status + ')');
-    return res.json();
+    return ensureJson(res);
+  }
+  function adminPost(extra) {
+    var payload = Object.assign({}, extra || {});
+    if (hasBackend()) payload.token = state.adminToken;
+    return apiPost(payload);
   }
 
   async function loadAllData() {
@@ -166,7 +183,7 @@
         buildDemoData();
         renderAll();
       }
-      toast('Could not load live data. Showing last/demo data.', 'error');
+      toast('Could not load live data (' + (err.message || 'error') + '). Showing last/demo data.', 'error');
     }
   }
 
@@ -320,6 +337,10 @@
     if (woAcReg) woAcReg.value = ac.reg;
     var woMsn = $('woMsn');
     if (woMsn && !woMsn.dataset.touched) woMsn.value = ac.msn;
+    var wsAc = $('wsAc');
+    if (wsAc) wsAc.value = ac.reg;
+    var drcAc = $('drcAc');
+    if (drcAc) drcAc.value = ac.reg;
 
     // Sheet links
     applySheetLinks();
@@ -430,7 +451,7 @@
     });
     var tbody = $('maintTableBody');
     if (!rows.length) {
-      tbody.innerHTML = '<tr class="empty-row"><td colspan="8">No maintenance records found for ' + esc(state.selectedReg) + '.</td></tr>';
+      tbody.innerHTML = '<tr class="empty-row"><td colspan="' + (state.isAdmin ? 9 : 8) + '">No maintenance records found for ' + esc(state.selectedReg) + '.</td></tr>';
     } else {
       tbody.innerHTML = rows.map(function (r) {
         return '<tr>' +
@@ -442,6 +463,7 @@
           '<td>' + statusPill(r.drcStatus) + '</td>' +
           '<td>' + esc(r.reason || '') + '</td>' +
           '<td>' + esc(r.signedOff || '') + '</td>' +
+          '<td class="admin-only-col"><button type="button" class="btn btn-ghost btn-small" data-edit-maint="' + esc(r.rowNumber || '') + '">Edit</button></td>' +
         '</tr>';
       }).join('');
     }
@@ -637,9 +659,12 @@
         state.isAdmin = false;
         state.role = 'viewer';
         state.adminUser = '';
+        state.adminName = '';
+        state.adminToken = '';
+        try { sessionStorage.removeItem('ca_admin'); } catch (e) {}
         syncAdminUi();
         if (state.activeTab === 'wo') setActiveTab('overview');
-        toast('Signed out. Viewer access active.', 'info');
+        toast('Signed out. Admin access disabled.', 'info');
         return;
       }
       openModal('adminModal');
@@ -664,6 +689,39 @@
     $('maintWoStatus').addEventListener('change', syncMaintReasonVisibility);
     $('maintDrcStatus').addEventListener('change', syncMaintReasonVisibility);
     $('maintAc').addEventListener('change', updateMaintDrcPreview);
+
+    // Admin: Update WO Status
+    $('btnUpdateWoStatus').addEventListener('click', function () {
+      if (!ensureAdmin('Admin login required to update WO status.')) return;
+      prepWoStatusForm();
+      openModal('woStatusModal');
+    });
+    $('woStatusForm').addEventListener('submit', handleWoStatusSave);
+    $('wsAc').addEventListener('change', function () { populateWoDatalist('wsWoList', $('wsAc').value); });
+    $('wsStatus').addEventListener('change', syncWoStatusReasonVisibility);
+
+    // Admin: Enter / Update DRC Records
+    $('btnAddDrc').addEventListener('click', function () {
+      if (!ensureAdmin('Admin login required to enter DRC records.')) return;
+      prepDrcForm();
+      openModal('drcModal');
+    });
+    $('drcForm').addEventListener('submit', handleDrcSave);
+    $('drcAc').addEventListener('change', function () {
+      populateWoDatalist('drcWoList', $('drcAc').value);
+      if (!$('drcNoInput').value) $('drcNoInput').placeholder = 'Auto-generated (e.g. ' + ($('drcAc').value || state.selectedReg) + '/001)';
+    });
+    $('drcWoStatus').addEventListener('change', syncDrcReasonVisibility);
+    $('drcStatusInput').addEventListener('change', syncDrcReasonVisibility);
+    $('maintTableBody').addEventListener('click', function (e) {
+      var btn = e.target.closest ? e.target.closest('[data-edit-maint]') : null;
+      if (!btn) return;
+      if (!ensureAdmin('Admin login required to edit maintenance records.')) return;
+      var rowNum = Number(btn.getAttribute('data-edit-maint') || 0);
+      var row = state.maintenance.filter(function (r) { return Number(r.rowNumber) === rowNum; })[0] || null;
+      prepDrcForm(row || null, rowNum || 0);
+      openModal('drcModal');
+    });
 
     // WO form
     $('woForm').addEventListener('input', function (e) {
@@ -735,69 +793,156 @@
     if (!m) return;
     m.classList.remove('show');
     m.setAttribute('aria-hidden', 'true');
+    if (id === 'adminModal') resetAdminModal();
     if (!qa('.modal.show').length) document.body.style.overflow = '';
   }
 
-  function ensureAdmin() {
+  function ensureAdmin(message) {
     if (state.isAdmin) return true;
-    toast('Admin login required to add records.', 'info');
+    toast(message || 'Admin login required.', 'info');
     openModal('adminModal');
     return false;
   }
 
   function syncAdminUi() {
     document.body.classList.toggle('is-admin', state.isAdmin);
-    if (state.isAdmin) {
-      $('adminBtnLabel').textContent = 'Admin: ' + state.adminUser;
-    } else if (state.adminUser) {
-      $('adminBtnLabel').textContent = 'Viewer: ' + state.adminUser;
-    } else {
-      $('adminBtnLabel').textContent = 'Sign in';
+    $('adminBtnLabel').textContent = state.isAdmin ? ('Admin: ' + state.adminUser) : 'Admin login';
+    // Visibility of .admin-only-nav, .admin-only and .admin-only-col is controlled by body.is-admin in CSS.
+    renderMaintTable();
+  }
+
+  function resetAdminModal() {
+    state.pendingOtpToken = '';
+    state.pendingSap = '';
+    if (!$('adminForm')) return;
+    $('adminForm').reset();
+    $('adminLoginStep').hidden = false;
+    $('adminPwdStep').hidden = true;
+    $('adminSubmitBtn').textContent = 'Sign in';
+    $('adminFormMsg').className = 'form-message';
+    $('adminFormMsg').textContent = '';
+  }
+
+  function showPasswordStep(sap, msg) {
+    state.pendingSap = sap;
+    $('adminLoginStep').hidden = true;
+    $('adminPwdStep').hidden = false;
+    $('adminSubmitBtn').textContent = 'Set password & sign in';
+    showFormMsg(msg, 'First login detected. Set your permanent password (minimum 6 characters).', 'info');
+    setTimeout(function () { $('adminNewPwd').focus(); }, 30);
+  }
+
+  function completeAdminLogin(sapNo, name, token) {
+    state.isAdmin = true;
+    state.role = 'admin';
+    state.adminUser = sapNo;
+    state.adminName = name || '';
+    state.adminToken = token || '';
+    state.pendingOtpToken = '';
+    state.pendingSap = '';
+    try {
+      sessionStorage.setItem('ca_admin', JSON.stringify({ sapNo: sapNo, name: name || '', token: token || '' }));
+    } catch (e) {}
+    closeModal('adminModal');
+    syncAdminUi();
+    toast('Admin signed in (SAP ' + sapNo + ').', 'success');
+  }
+
+  async function restoreAdminSession() {
+    if (!hasBackend()) return;
+    var saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem('ca_admin') || 'null'); } catch (e) {}
+    if (!saved || !saved.token) return;
+    try {
+      var res = await apiPost({ action: 'session', token: saved.token });
+      if (res && res.ok) {
+        state.isAdmin = true;
+        state.role = 'admin';
+        state.adminUser = res.sapNo || saved.sapNo;
+        state.adminName = res.name || saved.name || '';
+        state.adminToken = saved.token;
+        syncAdminUi();
+      } else {
+        try { sessionStorage.removeItem('ca_admin'); } catch (e) {}
+      }
+    } catch (err) {
+      // Ignore; the user can sign in manually.
     }
-    // Visibility of .admin-only-nav and .admin-only is controlled by body.is-admin in CSS.
   }
 
   async function handleAdminLogin(e) {
     e.preventDefault();
-    var id = $('adminId').value.trim();
-    var pin = $('adminPin').value;
     var msg = $('adminFormMsg');
     msg.className = 'form-message';
     msg.textContent = '';
-    if (!id || !pin) {
-      showFormMsg(msg, 'Please enter user ID and PIN.', 'error');
+
+    // Step 2: first-login password setup
+    if (state.pendingOtpToken) {
+      var p1 = $('adminNewPwd').value;
+      var p2 = $('adminConfirmPwd').value;
+      if (p1.length < 6) { showFormMsg(msg, 'New password must be at least 6 characters.', 'error'); return; }
+      if (p1 !== p2) { showFormMsg(msg, 'Passwords do not match.', 'error'); return; }
+      if (p1 === String(CFG.DEMO_OTP || '8888')) { showFormMsg(msg, 'New password cannot be the one-time password.', 'error'); return; }
+      if (hasBackend()) {
+        try {
+          var resPwd = await apiPost({
+            action: 'setPassword',
+            sapNo: state.pendingSap,
+            otpToken: state.pendingOtpToken,
+            newPassword: p1
+          });
+          if (!resPwd || resPwd.ok === false) throw new Error((resPwd && resPwd.error) || 'Could not set password.');
+          completeAdminLogin(resPwd.sapNo || state.pendingSap, resPwd.name || '', resPwd.token || '');
+        } catch (err) {
+          showFormMsg(msg, 'Could not set password: ' + err.message, 'error');
+        }
+      } else {
+        try { localStorage.setItem('ca_demo_pwd_' + state.pendingSap, p1); } catch (err) {}
+        completeAdminLogin(state.pendingSap, '', 'DEMO');
+      }
+      return;
+    }
+
+    // Step 1: SAP no. + password / one-time password
+    var sap = $('adminId').value.trim();
+    var pwd = $('adminPin').value;
+    if (!sap || !pwd) {
+      showFormMsg(msg, 'Please enter SAP no. and password / one-time password.', 'error');
       return;
     }
 
     if (hasBackend()) {
       try {
-        var res = await apiPost({ action: 'login', userId: id, pin: pin });
-        if (res && res.ok) {
-          state.role = (res.role || 'viewer').toLowerCase();
-          state.isAdmin = state.role === 'admin';
-          state.adminUser = res.userId || id;
-          closeModal('adminModal');
-          $('adminForm').reset();
-          syncAdminUi();
-          if (state.activeTab === 'wo' && !state.isAdmin) setActiveTab('overview');
-          toast('Signed in as ' + state.adminUser + ' (' + state.role + ').', 'success');
-        } else {
-          showFormMsg(msg, (res && res.error) || 'Invalid credentials.', 'error');
+        var res = await apiPost({ action: 'login', sapNo: sap, password: pwd });
+        if (!res || res.ok === false) throw new Error((res && res.error) || 'Invalid credentials.');
+        if (res.requirePasswordChange) {
+          state.pendingOtpToken = res.otpToken;
+          showPasswordStep(res.sapNo || sap, msg);
+          return;
         }
+        completeAdminLogin(res.sapNo || sap, res.name || '', res.token || '');
       } catch (err) {
         showFormMsg(msg, 'Login failed: ' + err.message, 'error');
       }
     } else {
-      // Demo mode: demo admin PIN grants admin; any other PIN grants viewer.
-      var demoPin = String(CFG.DEMO_ADMIN_PIN || '1234');
-      state.role = (pin === demoPin) ? 'admin' : 'viewer';
-      state.isAdmin = state.role === 'admin';
-      state.adminUser = id;
-      closeModal('adminModal');
-      $('adminForm').reset();
-      syncAdminUi();
-      if (state.activeTab === 'wo' && !state.isAdmin) setActiveTab('overview');
-      toast('Signed in (demo mode) as ' + state.adminUser + ' (' + state.role + ').', 'success');
+      // Demo mode: any SAP no. with OTP 8888 on first login, then local password.
+      var demoKey = 'ca_demo_pwd_' + sap;
+      var savedPwd = null;
+      try { savedPwd = localStorage.getItem(demoKey); } catch (err) {}
+      if (!savedPwd) {
+        if (pwd !== String(CFG.DEMO_OTP || '8888')) {
+          showFormMsg(msg, 'Demo mode: first login with any SAP no. and OTP ' + String(CFG.DEMO_OTP || '8888') + '.', 'error');
+          return;
+        }
+        state.pendingOtpToken = 'DEMO';
+        showPasswordStep(sap, msg);
+        return;
+      }
+      if (pwd !== savedPwd) {
+        showFormMsg(msg, 'Invalid password.', 'error');
+        return;
+      }
+      completeAdminLogin(sap, '', 'DEMO');
     }
   }
 
@@ -844,7 +989,7 @@
 
     try {
       if (hasBackend()) {
-        var res = await apiPost({
+        var res = await adminPost({
           action: 'addMaterial',
           userId: state.adminUser,
           record: record
@@ -963,7 +1108,7 @@
 
     try {
       if (hasBackend()) {
-        var res = await apiPost({
+        var res = await adminPost({
           action: 'addMaintenance',
           userId: state.adminUser,
           record: record
@@ -986,6 +1131,188 @@
       btn.textContent = 'Save to Google Sheet';
     }
   }
+  // -------------------- Admin: Update WO Status & DRC Records --------------------
+  function populateWoDatalist(listId, ac) {
+    var el = $(listId);
+    if (!el) return;
+    var seen = {};
+    var opts = state.wo.concat(state.maintenance).filter(function (r) {
+      if (!r.woNo) return false;
+      if (ac && String(r.ac || '').trim() && norm(r.ac) !== norm(ac)) return false;
+      return true;
+    }).map(function (r) {
+      var v = String(r.woNo).trim();
+      if (!v || seen[norm(v)]) return '';
+      seen[norm(v)] = 1;
+      return '<option value="' + esc(v) + '"></option>';
+    }).filter(Boolean);
+    el.innerHTML = opts.join('');
+  }
+
+  function prepWoStatusForm() {
+    $('woStatusForm').reset();
+    $('wsAc').value = state.selectedReg;
+    $('wsDate').value = isoDate(new Date());
+    $('wsReason').value = '';
+    populateWoDatalist('wsWoList', state.selectedReg);
+    $('wsFormMsg').className = 'form-message';
+    $('wsFormMsg').textContent = '';
+    syncWoStatusReasonVisibility();
+  }
+
+  function syncWoStatusReasonVisibility() {
+    var show = norm($('wsStatus').value) === 'under progress';
+    $('wsReasonWrap').style.display = show ? '' : 'none';
+    $('wsReason').required = show;
+  }
+
+  async function handleWoStatusSave(e) {
+    e.preventDefault();
+    if (!ensureAdmin('Admin login required to update WO status.')) return;
+    var msg = $('wsFormMsg');
+    msg.className = 'form-message';
+    var payload = {
+      ac: $('wsAc').value,
+      woNo: $('wsWoNo').value.trim(),
+      status: $('wsStatus').value,
+      date: $('wsDate').value,
+      reason: $('wsReason').value.trim()
+    };
+    if (!payload.ac || !payload.woNo || !payload.status) {
+      showFormMsg(msg, 'A/C, WO No. and WO Status are required.', 'error');
+      return;
+    }
+    if (norm(payload.status) === 'under progress' && !payload.reason) {
+      showFormMsg(msg, 'Please enter a reason for "Under Progress".', 'error');
+      return;
+    }
+    var btn = $('wsSaveBtn');
+    btn.disabled = true;
+    btn.textContent = 'Updating...';
+    try {
+      if (hasBackend()) {
+        var res = await adminPost(Object.assign({ action: 'updateWoStatus' }, payload));
+        if (!res || res.ok === false) throw new Error((res && res.error) || 'Update failed');
+        await loadAllData();
+      } else {
+        var matched = state.maintenance.filter(function (r) {
+          return norm(r.ac) === norm(payload.ac) && norm(r.woNo) === norm(payload.woNo);
+        });
+        if (!matched.length) {
+          state.maintenance.unshift(Object.assign({ drcNo: '', drcStatus: '', signedOff: state.adminUser }, payload));
+        } else {
+          matched.forEach(function (r) {
+            r.status = payload.status;
+            if (payload.date) r.date = payload.date;
+            if (payload.reason) r.reason = payload.reason;
+            r.signedOff = state.adminUser;
+          });
+        }
+        renderAll();
+      }
+      closeModal('woStatusModal');
+      toast('WO status updated.', 'success');
+    } catch (err) {
+      showFormMsg(msg, 'Could not update WO status: ' + err.message, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Update WO Status';
+    }
+  }
+
+  function prepDrcForm(row, rowNumber) {
+    state.editingDrcRow = Number(rowNumber || (row && row.rowNumber) || 0);
+    $('drcForm').reset();
+    $('drcAc').value = (row && row.ac) || state.selectedReg;
+    $('drcWoNo').value = (row && row.woNo) || '';
+    $('drcWoStatus').value = (row && row.status) || '';
+    $('drcStatusInput').value = (row && row.drcStatus) || 'Open';
+    $('drcNoInput').value = (row && row.drcNo) || '';
+    $('drcDate').value = (row && row.date) || isoDate(new Date());
+    $('drcReason').value = (row && row.reason) || '';
+    populateWoDatalist('drcWoList', $('drcAc').value);
+    $('drcModalTitle').textContent = state.editingDrcRow ? 'Update DRC Record' : 'Enter DRC Record';
+    $('drcSaveBtn').textContent = state.editingDrcRow ? 'Update DRC Record' : 'Save DRC Record';
+    $('drcFormMsg').className = 'form-message';
+    $('drcFormMsg').textContent = '';
+    if (!state.editingDrcRow && !$('drcNoInput').value) {
+      $('drcNoInput').placeholder = 'Auto-generated (e.g. ' + ($('drcAc').value || state.selectedReg) + '/001)';
+    }
+    syncDrcReasonVisibility();
+  }
+
+  function syncDrcReasonVisibility() {
+    var show = (norm($('drcWoStatus').value) === 'under progress' || norm($('drcStatusInput').value) === 'under progress');
+    $('drcReasonWrap').style.display = show ? '' : 'none';
+    $('drcReason').required = show;
+  }
+
+  async function handleDrcSave(e) {
+    e.preventDefault();
+    if (!ensureAdmin('Admin login required to enter DRC records.')) return;
+    var msg = $('drcFormMsg');
+    msg.className = 'form-message';
+    var payload = {
+      rowNumber: state.editingDrcRow,
+      ac: $('drcAc').value,
+      woNo: $('drcWoNo').value.trim(),
+      woStatus: $('drcWoStatus').value,
+      drcStatus: $('drcStatusInput').value,
+      drcNo: $('drcNoInput').value.trim(),
+      date: $('drcDate').value,
+      reason: $('drcReason').value.trim()
+    };
+    if (!payload.ac || !payload.woNo || !payload.drcStatus) {
+      showFormMsg(msg, 'A/C, WO No. and DRC Status are required.', 'error');
+      return;
+    }
+    if (norm(payload.woStatus) === 'under progress' || norm(payload.drcStatus) === 'under progress') {
+      if (!payload.reason) {
+        showFormMsg(msg, 'Please enter a reason for "Under Progress".', 'error');
+        return;
+      }
+    }
+    var btn = $('drcSaveBtn');
+    btn.disabled = true;
+    btn.textContent = 'Saving...';
+    try {
+      if (hasBackend()) {
+        var res = await adminPost(Object.assign({ action: 'saveDrc' }, payload));
+        if (!res || res.ok === false) throw new Error((res && res.error) || 'Save failed');
+        await loadAllData();
+      } else {
+        var target = state.maintenance.filter(function (r) {
+          return payload.rowNumber ? Number(r.rowNumber) === payload.rowNumber :
+            (norm(r.ac) === norm(payload.ac) && norm(r.drcNo) === norm(payload.drcNo) && !!payload.drcNo);
+        })[0];
+        var drcNo = payload.drcNo || nextDrcNoFor(payload.ac);
+        if (target) {
+          target.drcNo = drcNo;
+          target.drcStatus = payload.drcStatus;
+          if (payload.woStatus) target.status = payload.woStatus;
+          if (payload.date) target.date = payload.date;
+          if (payload.reason || norm(payload.drcStatus) === 'under progress') target.reason = payload.reason;
+          target.signedOff = state.adminUser;
+        } else {
+          state.maintenance.unshift({
+            ac: payload.ac, woNo: payload.woNo,
+            status: payload.woStatus || 'Open', date: payload.date || isoDate(new Date()),
+            drcNo: drcNo, drcStatus: payload.drcStatus, reason: payload.reason,
+            signedOff: state.adminUser
+          });
+        }
+        renderAll();
+      }
+      closeModal('drcModal');
+      toast(state.editingDrcRow ? 'DRC record updated.' : 'DRC record saved.', 'success');
+    } catch (err) {
+      showFormMsg(msg, 'Could not save DRC record: ' + err.message, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = state.editingDrcRow ? 'Update DRC Record' : 'Save DRC Record';
+    }
+  }
+
   // -------------------- Print / Share --------------------
   function printSection(which) {
     document.body.classList.remove('print-wo', 'print-stoppage');
@@ -1065,14 +1392,18 @@
       return '<option value="' + esc(a.reg) + '">' + esc(a.reg) + '</option>';
     }).join('');
 
-    // Material/maint AC selects
+    // Material/maint/WO status/DRC AC selects
     var matAc = $('matAc');
     var maintAc = $('maintAc');
+    var wsAc = $('wsAc');
+    var drcAc = $('drcAc');
     var opts = AIRCRAFT.map(function (a) {
       return '<option value="' + esc(a.reg) + '">' + esc(a.reg) + ' (MSN ' + esc(a.msn) + ')</option>';
     }).join('');
     matAc.innerHTML = opts;
     maintAc.innerHTML = opts;
+    wsAc.innerHTML = opts;
+    drcAc.innerHTML = opts;
 
     // Default dates
     $('woDate').value = isoDate(new Date());
@@ -1113,6 +1444,7 @@
     showSetupIfNeeded();
     renderWoPreview();
     await loadAllData();
+    await restoreAdminSession();
 
     // Optional auto-refresh
     var ms = Number(CFG.AUTO_REFRESH_MS || 0);

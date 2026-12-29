@@ -235,9 +235,14 @@ img, svg { display: block; }
 .meta-value { color: var(--ink); font-weight: 600; text-align: right; }
 
 /* Role-gated items: hidden until admin signs in */
-.admin-only-nav, .admin-only { display: none !important; }
+.admin-only-nav, .admin-only, .admin-only-col { display: none !important; }
 body.is-admin .admin-only-nav { display: flex !important; }
 body.is-admin .admin-only { display: inline-flex !important; }
+body.is-admin .admin-only-col { display: table-cell !important; }
+
+/* Multi-step modal forms */
+.form-step { display: contents; }
+.form-step[hidden] { display: none !important; }
 
 /* Sidebar nav */
 .sidebar-nav { display: flex; flex-direction: column; gap: 6px; }

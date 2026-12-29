@@ -35,8 +35,9 @@ window.APP_CONFIG = {
     { reg: "2TJET", msn: "35157" }
   ],
 
-  // Admin PIN for demo mode only. For production, enforce PIN in Apps Script (Code.gs).
-  DEMO_ADMIN_PIN: "1234",
+  // One-time password for first admin login (demo mode uses this too).
+  // In production this is enforced in apps-script/Code.gs as ONE_TIME_PASSWORD.
+  DEMO_OTP: "8888",
 
   // Polling/refresh (ms). Set to 0 to disable auto-refresh.
   AUTO_REFRESH_MS: 0

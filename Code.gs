@@ -21,7 +21,8 @@
  */
 
 var SPREADSHEET_ID = ''; // Optional. Leave blank when this script is bound to the sheet.
-var ADMIN_PIN = '1234';  // Change this. Used for admin login from the dashboard.
+var ONE_TIME_PASSWORD = '8888'; // First-login OTP. Admin must change it on first login.
+var USER_SAP_COL = 0; // 0 = auto-detect the "SAP No." column in the User tab by its header.
 var TIMEZONE = Session.getScriptTimeZone() || 'Asia/Kolkata';
 
 // Sheet/tab names (WO has a trailing space in the real Challenge Air.xlsx)
@@ -31,8 +32,9 @@ var TAB_MATERIAL = 'Material Information';
 var TAB_STOPPAGE = 'Work Stoppage';
 var TAB_USER = 'User';
 var USER_COL = {
-  NAME: 2, // B - Name
-  ROLE: 3  // C - Role (admin / viewer)
+  SAP: 0,  // auto-detected from a header containing "SAP" (override with USER_SAP_COL)
+  NAME: 2, // fallback B - Name
+  ROLE: 3  // fallback C - Role (admin / viewer)
 };
 
 // -------------------- Column maps (1-based) --------------------
@@ -105,21 +107,79 @@ function doPost(e) {
     }
     var action = body.action || '';
 
+    // ---- Admin-only login (SAP no. as user ID, OTP 8888 on first login) ----
     if (action === 'login') {
-      var name = String(body.userId || '').trim();
-      var pin = String(body.pin || '').trim();
-      if (!name || !pin) return jsonOut({ ok: false, error: 'Enter user name and PIN.' });
-      var user = findUser_(name);
-      if (!user) return jsonOut({ ok: false, error: 'User not found in the "User" tab of the Google Sheet.' });
-      if (user.role === 'admin' && pin !== String(ADMIN_PIN)) {
-        return jsonOut({ ok: false, error: 'Invalid admin PIN.' });
+      var sap = normSap_(body.sapNo || body.userId || '');
+      var password = String(body.password || body.pin || '').trim();
+      if (!sap || !password) return jsonOut({ ok: false, error: 'Enter your SAP no. and password / one-time password.' });
+      var u = findUserBySap_(sap);
+      if (!u) return jsonOut({ ok: false, error: 'SAP no. not found in the "User" tab of the Google Sheet.' });
+      if (u.role !== 'admin') return jsonOut({ ok: false, error: 'Admin access only. This SAP no. does not have the admin role.' });
+
+      var stored = getPasswordHash_(sap);
+      if (!stored) {
+        // First login: one-time password must be changed before access is granted.
+        if (password !== String(ONE_TIME_PASSWORD)) {
+          return jsonOut({ ok: false, error: 'Invalid one-time password. Use ' + ONE_TIME_PASSWORD + ' on first login.' });
+        }
+        var otpToken = issueToken_(sap, 15, 'OTP');
+        return jsonOut({
+          ok: true,
+          requirePasswordChange: true,
+          otpToken: otpToken,
+          sapNo: u.sapNo,
+          name: u.name,
+          role: u.role
+        });
       }
-      return jsonOut({ ok: true, userId: user.name, role: user.role });
+      if (!verifyPassword_(sap, password)) {
+        return jsonOut({ ok: false, error: 'Invalid password.' });
+      }
+      return jsonOut({
+        ok: true,
+        requirePasswordChange: false,
+        token: issueToken_(sap, 720, 'AUTH'),
+        sapNo: u.sapNo,
+        name: u.name,
+        role: u.role
+      });
     }
 
-    // Server-side role check against the "User" tab — never trust the client role.
-    var userId = String(body.userId || '').trim();
-    requireAdmin_(userId);
+    // Complete first-login password change using the OTP token.
+    if (action === 'setPassword') {
+      var sapNew = normSap_(body.sapNo || body.userId || '');
+      var otpTokenIn = String(body.otpToken || '').trim();
+      var newPwd = String(body.newPassword || '').trim();
+      var tokenSap = readToken_(otpTokenIn, 'OTP');
+      if (!tokenSap || normSap_(tokenSap) !== sapNew) {
+        return jsonOut({ ok: false, error: 'Session expired. Sign in with the one-time password again.' });
+      }
+      if (newPwd.length < 6) return jsonOut({ ok: false, error: 'New password must be at least 6 characters.' });
+      if (newPwd === String(ONE_TIME_PASSWORD)) return jsonOut({ ok: false, error: 'New password cannot be the one-time password.' });
+      savePassword_(sapNew, newPwd);
+      revokeToken_(otpTokenIn);
+      var uNew = findUserBySap_(sapNew);
+      return jsonOut({
+        ok: true,
+        token: issueToken_(sapNew, 720, 'AUTH'),
+        sapNo: sapNew,
+        name: uNew ? uNew.name : sapNew,
+        role: 'admin'
+      });
+    }
+
+    // Validate a stored admin session token (used on page reload).
+    if (action === 'session') {
+      var sessSap = readToken_(String(body.token || '').trim(), 'AUTH');
+      if (!sessSap) return jsonOut({ ok: false, error: 'Session expired. Please sign in again.' });
+      var su = findUserBySap_(sessSap);
+      if (!su || su.role !== 'admin') return jsonOut({ ok: false, error: 'Admin access required.' });
+      return jsonOut({ ok: true, sapNo: su.sapNo, name: su.name, role: su.role });
+    }
+
+    // Server-side admin check against the "User" tab + session token. Never trust the client role.
+    var admin = requireAdmin_(body);
+    var userId = admin.sapNo;
 
     if (action === 'addMaterial') {
       var rec = body.record || {};
@@ -133,6 +193,18 @@ function doPost(e) {
       var recM = body.record || {};
       var drcNo = addMaintenanceRow_(recM, userId);
       return jsonOut({ ok: true, drcNo: drcNo });
+    }
+
+    // Update WO status (Maintenance column D) for a given A/C + WO No.
+    if (action === 'updateWoStatus') {
+      var updated = updateWoStatus_(body, userId);
+      return jsonOut({ ok: true, updated: updated });
+    }
+
+    // Enter a new DRC record or update an existing DRC / maintenance row.
+    if (action === 'saveDrc') {
+      var drc = saveDrc_(body, userId);
+      return jsonOut({ ok: true, drcNo: drc.drcNo, rowNumber: drc.rowNumber, created: drc.created });
     }
 
     if (action === 'rebuildStoppage') {
@@ -256,7 +328,7 @@ function getWo_() {
 
 function getMaintenance_() {
   var rows = safeDataRows_(TAB_MAINT);
-  return rows.map(function (r) {
+  return rows.map(function (r, i) {
     return {
       ac: str_(val_(r, MAINT_COL.AC)),
       woNo: str_(val_(r, MAINT_COL.WO_NO)),
@@ -265,7 +337,8 @@ function getMaintenance_() {
       drcNo: str_(val_(r, MAINT_COL.DRC_NO)),
       drcStatus: str_(val_(r, MAINT_COL.DRC_STATUS)),
       reason: str_(val_(r, MAINT_COL.REASON)),
-      signedOff: str_(val_(r, MAINT_COL.SIGNED_OFF))
+      signedOff: str_(val_(r, MAINT_COL.SIGNED_OFF)),
+      rowNumber: i + 2 // 1-based Google Sheet row number, used for admin inline updates
     };
   }).filter(function (r) { return r.ac || r.woNo || r.drcNo; });
 }
@@ -293,24 +366,124 @@ function safeDataRows_(name) {
   catch (e) { return []; }
 }
 
-// -------------------- Users / Roles (from "User" tab) --------------------
-function findUser_(name) {
+// -------------------- Users / Roles / Auth (from "User" tab) --------------------
+function normSap_(v) {
+  return str_(v).replace(/[\s\-_]/g, '').toUpperCase();
+}
+
+function findHeaderCol_(headers, keys) {
+  for (var i = 0; i < headers.length; i++) {
+    var h = norm_(headers[i]).replace(/[\s\-_.]/g, '');
+    for (var j = 0; j < keys.length; j++) {
+      if (h === keys[j]) return i + 1;
+    }
+  }
+  for (var a = 0; a < headers.length; a++) {
+    var ha = norm_(headers[a]).replace(/[\s\-_.]/g, '');
+    for (var b = 0; b < keys.length; b++) {
+      if (ha.indexOf(keys[b]) !== -1) return a + 1;
+    }
+  }
+  return 0;
+}
+
+function userColumns_() {
+  var sh = sheet_(TAB_USER);
+  var headers = sh.getLastRow() > 0 ?
+    sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(str_) : [];
+  var sap = USER_SAP_COL > 0 ? USER_SAP_COL :
+    findHeaderCol_(headers, ['sapno', 'sapnumber', 'sapid', 'sap', 'employeeid', 'empid', 'userid']);
+  var name = findHeaderCol_(headers, ['name', 'username', 'employeename']) || USER_COL.NAME;
+  var role = findHeaderCol_(headers, ['role', 'userrole', 'access']) || USER_COL.ROLE;
+  if (!sap) {
+    // Fallback: first column (other than Name/Role) holding 6+ digit SAP numbers.
+    var rows = safeDataRows_(TAB_USER);
+    for (var c = 1; c <= sh.getLastColumn(); c++) {
+      if (c === name || c === role) continue;
+      var found = rows.some(function (r) { return str_(val_(r, c)).replace(/[^0-9]/g, '').length >= 6; });
+      if (found) { sap = c; break; }
+    }
+  }
+  return { SAP: sap, NAME: name, ROLE: role };
+}
+
+function findUserBySap_(sapNo) {
+  var cols = userColumns_();
+  if (!cols.SAP) {
+    throw new Error('No "SAP No." column found in the "User" tab. Add a column named "SAP No." or set USER_SAP_COL in Code.gs.');
+  }
+  var target = normSap_(sapNo);
   var rows = safeDataRows_(TAB_USER);
-  var target = norm_(name);
   for (var i = 0; i < rows.length; i++) {
-    var n = str_(val_(rows[i], USER_COL.NAME));
-    if (n && norm_(n) === target) {
-      return { name: n, role: norm_(str_(val_(rows[i], USER_COL.ROLE))) };
+    var s = normSap_(val_(rows[i], cols.SAP));
+    if (s && s === target) {
+      return {
+        sapNo: s,
+        name: str_(val_(rows[i], cols.NAME)),
+        role: norm_(str_(val_(rows[i], cols.ROLE)))
+      };
     }
   }
   return null;
 }
 
-function requireAdmin_(userId) {
-  var user = findUser_(userId);
-  if (!user) throw new Error('User not found in the "User" tab.');
+function requireAdmin_(body) {
+  var sap = readToken_(String(body && body.token || '').trim(), 'AUTH');
+  if (!sap) throw new Error('Admin login required. Please sign in again.');
+  var user = findUserBySap_(sap);
+  if (!user) throw new Error('SAP no. not found in the "User" tab.');
   if (user.role !== 'admin') throw new Error('Viewer role is read-only. Admin access required to save records.');
   return user;
+}
+
+// Passwords are stored as salted SHA-256 hashes in Script Properties (not in the sheet).
+function propKey_(suffix) { return 'CA_' + suffix; }
+function pwdKey_(sap) { return propKey_('PWD_' + normSap_(sap).replace(/[^A-Z0-9]/g, '_')); }
+
+function getPasswordHash_(sap) {
+  return PropertiesService.getScriptProperties().getProperty(pwdKey_(sap)) || '';
+}
+
+function savePassword_(sap, password) {
+  var salt = Utilities.getUuid().replace(/-/g, '');
+  var hash = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt + '::' + password, Utilities.Charset.UTF_8)
+    .map(function (b) { return ('0' + (b & 0xff).toString(16)).slice(-2); }).join('');
+  PropertiesService.getScriptProperties().setProperty(pwdKey_(sap), salt + ':' + hash);
+}
+
+function verifyPassword_(sap, password) {
+  var stored = getPasswordHash_(sap);
+  if (!stored) return false;
+  var parts = stored.split(':');
+  if (parts.length !== 2) return false;
+  var hash = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, parts[0] + '::' + password, Utilities.Charset.UTF_8)
+    .map(function (b) { return ('0' + (b & 0xff).toString(16)).slice(-2); }).join('');
+  return hash === parts[1];
+}
+
+function tokenKey_(token) { return propKey_('TOK_' + String(token).replace(/[^A-Za-z0-9_]/g, '')); }
+
+function issueToken_(sap, minutes, prefix) {
+  var token = prefix + '_' + Utilities.getUuid().replace(/-/g, '');
+  var expiry = new Date().getTime() + minutes * 60 * 1000;
+  PropertiesService.getScriptProperties().setProperty(tokenKey_(token), normSap_(sap) + '|' + expiry);
+  return token;
+}
+
+function readToken_(token, prefix) {
+  if (!token || prefix && token.indexOf(prefix + '_') !== 0) return '';
+  var raw = PropertiesService.getScriptProperties().getProperty(tokenKey_(token)) || '';
+  if (!raw) return '';
+  var parts = raw.split('|');
+  if (parts.length !== 2 || Number(parts[1]) < new Date().getTime()) {
+    revokeToken_(token);
+    return '';
+  }
+  return parts[0];
+}
+
+function revokeToken_(token) {
+  PropertiesService.getScriptProperties().deleteProperty(tokenKey_(token));
 }
 
 // -------------------- Writes --------------------
@@ -393,6 +566,113 @@ function addMaintenanceRow_(rec, userId) {
   row[MAINT_COL.SIGNED_OFF - 1] = userId || rec.signedOff || '';
   sh.appendRow(padRow_(row, Math.max(sh.getLastColumn(), 12)));
   return drcNo;
+}
+
+function isoNow_() {
+  return Utilities.formatDate(new Date(), TIMEZONE, 'yyyy-MM-dd');
+}
+
+function setMaintCells_(sh, rowNum, fields) {
+  var map = {
+    ac: MAINT_COL.AC, woNo: MAINT_COL.WO_NO, status: MAINT_COL.STATUS,
+    date: MAINT_COL.DATE, drcNo: MAINT_COL.DRC_NO, drcStatus: MAINT_COL.DRC_STATUS,
+    reason: MAINT_COL.REASON, signedOff: MAINT_COL.SIGNED_OFF
+  };
+  Object.keys(fields).forEach(function (k) {
+    if (map[k] && fields[k] !== undefined) sh.getRange(rowNum, map[k]).setValue(fields[k]);
+  });
+}
+
+/** Admin: update WO Status (Maintenance column D) for every row of an A/C + WO No. */
+function updateWoStatus_(body, sap) {
+  upgradeMaintenanceHeaders_();
+  var sh = sheet_(TAB_MAINT);
+  var ac = str_(body.ac || '');
+  var woNo = str_(body.woNo || '');
+  var status = str_(body.status || '');
+  var reason = str_(body.reason || '');
+  var date = str_(body.date || '');
+  if (!ac || !woNo || !status) throw new Error('A/C, WO No. and WO Status are required.');
+
+  var rows = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, 12).getValues() : [];
+  var updated = 0;
+  for (var i = 0; i < rows.length; i++) {
+    if (norm_(val_(rows[i], MAINT_COL.AC)) === norm_(ac) &&
+        norm_(val_(rows[i], MAINT_COL.WO_NO)) === norm_(woNo)) {
+      var rowNum = i + 2;
+      var fields = { status: status, signedOff: sap };
+      if (date) fields.date = date;
+      if (reason) fields.reason = reason;
+      setMaintCells_(sh, rowNum, fields);
+      updated++;
+    }
+  }
+  if (!updated) {
+    // Start tracking this WO in the Maintenance tab.
+    addMaintenanceRow_({ ac: ac, woNo: woNo, status: status, date: date || isoNow_(), reason: reason }, sap);
+    return 1;
+  }
+  return updated;
+}
+
+/** Admin: enter a new DRC record or update an existing DRC / maintenance row. */
+function saveDrc_(body, sap) {
+  upgradeMaintenanceHeaders_();
+  var sh = sheet_(TAB_MAINT);
+  var ac = str_(body.ac || '');
+  var woNo = str_(body.woNo || '');
+  var drcStatus = str_(body.drcStatus || '');
+  var woStatus = str_(body.woStatus || '');
+  var reason = str_(body.reason || '');
+  var date = str_(body.date || '');
+  var drcNo = str_(body.drcNo || '');
+  var rowNumber = Number(body.rowNumber || 0);
+  if (!ac || !woNo || !drcStatus) throw new Error('A/C, WO No. and DRC Status are required.');
+  if (norm_(woStatus) === 'under progress' || norm_(drcStatus) === 'under progress') {
+    if (!reason) throw new Error('Please enter a reason for "Under Progress".');
+  }
+
+  var target = 0;
+  if (rowNumber >= 2 && rowNumber <= sh.getLastRow()) {
+    target = rowNumber;
+  } else if (drcNo) {
+    var rows = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, 12).getValues() : [];
+    for (var i = 0; i < rows.length; i++) {
+      if (norm_(val_(rows[i], MAINT_COL.DRC_NO)) === norm_(drcNo)) { target = i + 2; break; }
+    }
+  }
+
+  if (target) {
+    var curAc = str_(sh.getRange(target, MAINT_COL.AC).getValue());
+    if (!drcNo) drcNo = str_(sh.getRange(target, MAINT_COL.DRC_NO).getValue());
+    if (!drcNo) drcNo = nextDrcNo_(ac || curAc);
+    var fields = { ac: ac || curAc, woNo: woNo, drcNo: drcNo, drcStatus: drcStatus, signedOff: sap };
+    if (woStatus) fields.status = woStatus;
+    if (date) fields.date = date;
+    if (reason || norm_(woStatus) === 'under progress' || norm_(drcStatus) === 'under progress') fields.reason = reason;
+    setMaintCells_(sh, target, fields);
+    return { drcNo: drcNo, rowNumber: target, created: false };
+  }
+
+  // New DRC record: inherit current WO status when available.
+  if (!woStatus) {
+    var all = safeDataRows_(TAB_MAINT);
+    for (var j = 0; j < all.length; j++) {
+      if (norm_(val_(all[j], MAINT_COL.AC)) === norm_(ac) &&
+          norm_(val_(all[j], MAINT_COL.WO_NO)) === norm_(woNo) &&
+          str_(val_(all[j], MAINT_COL.STATUS))) {
+        woStatus = str_(val_(all[j], MAINT_COL.STATUS));
+        break;
+      }
+    }
+  }
+  if (!woStatus) woStatus = 'Open';
+  if (!drcNo) drcNo = nextDrcNo_(ac);
+  addMaintenanceRow_({
+    ac: ac, woNo: woNo, status: woStatus, date: date || isoNow_(),
+    drcNo: drcNo, drcStatus: drcStatus, reason: reason
+  }, sap);
+  return { drcNo: drcNo, rowNumber: sh.getLastRow(), created: true };
 }
 
 function nextDrcNo_(ac) {
