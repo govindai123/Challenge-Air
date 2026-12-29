@@ -1,0 +1,120 @@
+# Challenge Air × AIESL — Aircraft Maintenance Dashboard
+
+Responsive (desktop + mobile) web dashboard for Challenge Air's two aircraft undergoing maintenance/repair at **AIESL**.
+
+| A/C Reg. | MSN |
+|---|---|
+| `2TJEU` | `35157` |
+| `2TJET` | `35160` |
+
+- **Frontend:** static HTML/CSS/JS — deployable on **GitHub Pages**
+- **Backend:** Google Sheets (`Challenge Air.XLSX`) via **Google Apps Script** Web App (no OAuth library, no server to host)
+- **Printable WO:** reproduces the `AIESL WO.docx` layout in an A4 print view
+- **Work Stoppage:** auto-generated `Work Stoppage` tab + printable report + shareable link
+
+---
+
+## Features
+
+### 1. Aircraft dropdown & KPIs
+Selecting `2TJEU` or `2TJET` updates the whole dashboard and shows:
+
+| Metric | Source in `Challenge Air.XLSX` |
+|---|---|
+| Number of WO Issued | `WO` tab: A/C in **column B**, WO count in **column D** |
+| WO Closed | `Maintenance` tab: **column D** (status) = `Closed` |
+| DRC Open | `Maintenance` tab: **column F** (DRC no.) / **column G** (DRC status) = `Open` |
+| DRC Closed | `Maintenance` tab: **column G** = `Closed` |
+| Required Consumables (On Order) | `Material Information` tab: **column D** (consumable) + **column G** (order status) = `On Order` |
+| Parts Required (On Order) | `Material Information` tab: **column H** (part) + **column J** (order status) = `On Order` |
+
+> If `WO` column D contains a numeric count it is summed; if it contains WO numbers/text, rows for the selected A/C are counted. Adjust `WO_COL` in `apps-script/Code.gs` if your columns differ.
+
+### 2. Tabs
+| Tab | What it does |
+|---|---|
+| **Overview** | 6 KPI cards, status breakdown bars, aircraft identity |
+| **Material Information** | Displays the `Material Information` register + optional embedded Google Sheet view. Admin can add: Date, A/C, AIESL WO No., Consumable Req., Qty, Consumable Availability Status, Consumable Order Status, Part Req., Part Availability Status, Part Order Status → saves to the Google Sheet |
+| **Create Additional WO** | Form with all fields from `AIESL WO.docx` (WP No., WO No., A/C Reg., Customer, Title/Description, Customer WO Ref., ATA, MSN, ESN, Loc/Position, Referral Manual, Rev. & Date, Skill, Prepared by, Approved by, Date, Special Tool/GSE, Material/Part Details, Work Instruction) with live A4 printable preview and **Print WO** button |
+| **Maintenance Records** | Displays the `Maintenance` register + embedded sheet view. Admin can add: A/C, WO No., WO Status (`Open` / `Under Progress` / `Closed`), Date, DRC Status. Selecting `Under Progress` reveals a required **Reason** box. DRC numbers auto-generate per aircraft (`2TJEU/001`, `2TJET/001`, …) into **column F**; the signed-in user ID is written to **column L** (Signing off) |
+| **Work Stoppage** | Auto-saved `Work Stoppage` sheet listing every WO/DRC whose consumable or part order status is `On Order`, with **Print report** (A4) and **Copy shareable link** |
+
+---
+
+## Setup (important — do this once)
+
+The dashboard runs in **Demo mode** out of the box (sample data) so you can preview everything immediately. To connect to your real data:
+
+### Step 1 — Deploy the Apps Script backend
+1. Open the Google Sheet **`Challenge Air.XLSX`** in Google Drive.
+2. Make sure these tabs exist: `WO`, `Maintenance`, `Material Information`. (The script creates `Work Stoppage` automatically.)
+3. Go to **Extensions → Apps Script**.
+4. Replace the contents of `Code.gs` with [`apps-script/Code.gs`](apps-script/Code.gs).
+5. Set `ADMIN_PIN` at the top of the script to a secure PIN, and confirm the column-map constants match your sheet (`WO_COL`, `MAINT_COL`, `MATERIAL_COL`). Leave `SPREADSHEET_ID = ''` if the script is bound to `Challenge Air.XLSX`; otherwise paste the spreadsheet ID from its URL.
+6. Click **Deploy → New deployment → Web app**:
+   - **Execute as:** `Me`
+   - **Who has access:** `Anyone` (or `Anyone within your organization`)
+7. Authorize and copy the **Web App URL** (looks like `https://script.google.com/macros/s/AKfycb.../exec`).
+
+### Step 2 — Configure the frontend
+Edit [`config.js`](config.js):
+
+```js
+API_BASE_URL: "https://script.google.com/macros/s/AKfycb.../exec",
+SHEET_URL:    "https://docs.google.com/spreadsheets/d/<SHEET_ID>/edit",
+```
+
+Optional: `SHEET_TABS` for direct tab links, `AUTO_REFRESH_MS` for polling, `DEMO_ADMIN_PIN` for demo-mode login.
+
+### Step 3 — Publish to GitHub
+1. Create a new public/private repository on GitHub (e.g. `challenge-air-aiesl-dashboard`).
+2. Push this folder's contents (`index.html`, `styles.css`, `app.js`, `config.js`, `apps-script/`, `README.md`) to the repo:
+   ```powershell
+   git init
+   git add .
+   git commit -m "Initial dashboard"
+   git branch -M main
+   git remote add origin https://github.com/<your-username>/<repo>.git
+   git push -u origin main
+   ```
+3. In the repo: **Settings → Pages → Build and deployment → Deploy from a branch → `main` / `(root)`**.
+4. Share the GitHub Pages URL with the customer.
+
+> **Security note:** The admin PIN is enforced by the Apps Script backend for write actions. For stronger protection, replace `ADMIN_PIN` comparison with Google Workspace user identity via `Session.getActiveUser().getEmail()` and an allowlist of admin emails.
+
+---
+
+## Column layout reference
+
+The backend maps the sheet columns as follows (1-based; change in `Code.gs` to match your actual sheet):
+
+**`WO `** (note the trailing space in the existing tab name)
+| A (Sl. No.) | B (A/C) | C (Date) | D (Customer Req. No./Ref.) | E (AIESL WP no.) | F (AIESL WO no.) | G (Subject) | H (Issue Date) | I (Actual work start Date) |
+|---|---|---|---|---|---|---|---|---|
+
+**`Maintenance`** — auto-upgraded on first run from the original 7-column layout to the DRC-enabled schema:
+| A (A/C) | B (WO No.) | C | D (Status) | E (Date) | F (DRC No.) | G (DRC Status) | H (Reason) | I (Part required) | J (Consumable Req.) | K | L (Signed Off) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+
+**`Material Information`** (matches your Excel file; no A/C column — A/C is inferred from the WO No. in column C)
+| A (Sl. No.) | B (Date) | C (AIESL WO. No.) | D (Consumable Req) | E (Qty) | F (Availablity Status) | G (Order Status) | H (Parts Req.) | I (Availablity Status) | J (Order Status) | K (Entered By) |
+|---|---|---|---|---|---|---|---|---|---|---|
+
+**Work Stoppage** (auto-created / refreshed on every material save)
+| Date | A/C Reg | AIESL WO No. | DRC No. | Item Type | Item / Description | Qty | Order Status | Reason for Stoppage | Last Updated |
+|---|---|---|---|---|---|---|---|---|---|
+
+---
+
+## Files
+
+```
+.
+├── index.html          # Dashboard UI (all tabs, modals, printable templates)
+├── styles.css          # Responsive + A4 print styles
+├── app.js              # Data fetching, metrics, forms, WO preview, printing
+├── config.js           # API_BASE_URL, SHEET_URL, aircraft master, PIN
+├── apps-script/
+│   └── Code.gs         # Google Apps Script backend (REST-like JSON API)
+└── README.md
+```

@@ -1,0 +1,822 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Challenge Air | AIESL Maintenance Dashboard</title>
+  <meta name="description" content="Customer dashboard for Challenge Air aircraft maintenance and repair at AIESL." />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Top bar -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 16v-2a4 4 0 0 0-3-3.87M3 16v-2a4 4 0 0 1 3-3.87"/>
+          <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+          <path d="M8 3.13a4 4 0 0 0 0 7.75"/>
+          <path d="M12 14l-7 4 1.5-4L2 11l6-.5L12 5l4 5.5 6 .5-4.5 3 1.5 4z" fill="currentColor" stroke="none" opacity=".9"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <span class="brand-name">Challenge Air</span>
+        <span class="brand-sub">AIESL Maintenance &amp; Repair Dashboard</span>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="conn-pill" id="connPill" title="Backend connection status">
+        <span class="conn-dot" id="connDot"></span>
+        <span id="connLabel">Demo mode</span>
+      </div>
+      <button class="btn btn-ghost btn-small" id="adminBtn" type="button" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        <span id="adminBtnLabel">Admin login</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="app-shell">
+    <!-- Sidebar / nav -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-section">
+        <p class="sidebar-label">Aircraft</p>
+        <div class="ac-select-wrap">
+          <label class="sr-only" for="acSelect">Select aircraft registration</label>
+          <select id="acSelect" class="ac-select">
+            <option value="2TJEU">2TJEU &nbsp;·&nbsp; MSN 35157</option>
+            <option value="2TJET">2TJET &nbsp;·&nbsp; MSN 35160</option>
+          </select>
+          <svg class="ac-select-caret" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="6 9 12 15 18 9"/></svg>
+        </div>
+        <div class="ac-card" id="acCard">
+          <div class="ac-card-reg" id="acCardReg">2TJEU</div>
+          <div class="ac-card-meta">
+            <span class="meta-label">MSN</span>
+            <span class="meta-value" id="acCardMsn">35157</span>
+          </div>
+          <div class="ac-card-meta">
+            <span class="meta-label">Customer</span>
+            <span class="meta-value">Challenge Air</span>
+          </div>
+          <div class="ac-card-meta">
+            <span class="meta-label">Facility</span>
+            <span class="meta-value">AIESL</span>
+          </div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="Dashboard sections">
+        <p class="sidebar-label">Workspace</p>
+        <button class="nav-item active" data-tab="overview">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+          <span>Overview</span>
+        </button>
+        <button class="nav-item" data-tab="material">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+          <span>Material Information</span>
+        </button>
+        <button class="nav-item" data-tab="wo">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          <span>Create Additional WO</span>
+        </button>
+        <button class="nav-item" data-tab="maintenance">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+          <span>Maintenance Records</span>
+        </button>
+        <button class="nav-item" data-tab="stoppage">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          <span>Work Stoppage</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <p class="sidebar-foot-label">Data source</p>
+        <p class="sidebar-foot-value">Google Sheet: <span class="mono">Challenge Air.XLSX</span></p>
+        <button class="btn btn-ghost btn-small btn-block" id="refreshBtn" type="button">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+          Refresh data
+        </button>
+      </div>
+    </aside>
+
+    <!-- Mobile nav toggle -->
+    <button class="mobile-nav-toggle" id="mobileNavToggle" type="button" aria-label="Open menu" aria-expanded="false">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      <span id="mobileNavLabel">Overview</span>
+    </button>
+
+    <!-- Main content -->
+    <main class="main">
+      <!-- OVERVIEW TAB -->
+      <section class="tab-panel active" id="tab-overview">
+        <div class="page-head">
+          <div>
+            <p class="eyebrow">Customer view</p>
+            <h1 class="page-title">Aircraft status overview</h1>
+            <p class="page-sub">Live maintenance summary for <span class="inline-ac" id="ovAcLabel">2TJEU (MSN 35157)</span> at AIESL.</p>
+          </div>
+          <div class="page-head-actions">
+            <span class="last-sync" id="lastSync">Not synced</span>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <article class="kpi-card">
+            <div class="kpi-icon kpi-icon-blue" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            </div>
+            <div class="kpi-body">
+              <p class="kpi-label">Number of WO Issued</p>
+              <p class="kpi-value" id="kpiWoIssued">—</p>
+              <p class="kpi-note">From WO tab, column B/D per A/C</p>
+            </div>
+          </article>
+
+          <article class="kpi-card">
+            <div class="kpi-icon kpi-icon-green" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            </div>
+            <div class="kpi-body">
+              <p class="kpi-label">WO Closed</p>
+              <p class="kpi-value" id="kpiWoClosed">—</p>
+              <p class="kpi-note">Maintenance tab, status = Closed</p>
+            </div>
+          </article>
+
+          <article class="kpi-card">
+            <div class="kpi-icon kpi-icon-amber" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            </div>
+            <div class="kpi-body">
+              <p class="kpi-label">DRC Open</p>
+              <p class="kpi-value" id="kpiDrcOpen">—</p>
+              <p class="kpi-note">Maintenance tab, DRC status = Open</p>
+            </div>
+          </article>
+
+          <article class="kpi-card">
+            <div class="kpi-icon kpi-icon-teal" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            </div>
+            <div class="kpi-body">
+              <p class="kpi-label">DRC Closed</p>
+              <p class="kpi-value" id="kpiDrcClosed">—</p>
+              <p class="kpi-note">Maintenance tab, DRC status = Closed</p>
+            </div>
+          </article>
+
+          <article class="kpi-card">
+            <div class="kpi-icon kpi-icon-violet" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2v6l4 2"/><circle cx="12" cy="14" r="8"/></svg>
+            </div>
+            <div class="kpi-body">
+              <p class="kpi-label">Required Consumables (On Order)</p>
+              <p class="kpi-value" id="kpiConsumables">—</p>
+              <p class="kpi-note">Material Information, consumable on order</p>
+            </div>
+          </article>
+
+          <article class="kpi-card">
+            <div class="kpi-icon kpi-icon-rose" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+            </div>
+            <div class="kpi-body">
+              <p class="kpi-label">Parts Required (On Order)</p>
+              <p class="kpi-value" id="kpiParts">—</p>
+              <p class="kpi-note">Material Information, part on order</p>
+            </div>
+          </article>
+        </div>
+
+        <div class="panel-grid">
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">Status breakdown</h2>
+                <p class="panel-sub">WO and DRC status for the selected aircraft.</p>
+              </div>
+            </div>
+            <div class="panel-body">
+              <div class="breakdown-list">
+                <div class="breakdown-row">
+                  <div class="breakdown-label"><span class="dot dot-blue"></span>WO Issued</div>
+                  <div class="breakdown-bar-wrap"><div class="breakdown-bar bar-blue" id="barWoIssued" style="width:0%"></div></div>
+                  <div class="breakdown-val" id="barWoIssuedVal">0</div>
+                </div>
+                <div class="breakdown-row">
+                  <div class="breakdown-label"><span class="dot dot-green"></span>WO Closed</div>
+                  <div class="breakdown-bar-wrap"><div class="breakdown-bar bar-green" id="barWoClosed" style="width:0%"></div></div>
+                  <div class="breakdown-val" id="barWoClosedVal">0</div>
+                </div>
+                <div class="breakdown-row">
+                  <div class="breakdown-label"><span class="dot dot-amber"></span>DRC Open</div>
+                  <div class="breakdown-bar-wrap"><div class="breakdown-bar bar-amber" id="barDrcOpen" style="width:0%"></div></div>
+                  <div class="breakdown-val" id="barDrcOpenVal">0</div>
+                </div>
+                <div class="breakdown-row">
+                  <div class="breakdown-label"><span class="dot dot-teal"></span>DRC Closed</div>
+                  <div class="breakdown-bar-wrap"><div class="breakdown-bar bar-teal" id="barDrcClosed" style="width:0%"></div></div>
+                  <div class="breakdown-val" id="barDrcClosedVal">0</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">Selected aircraft</h2>
+                <p class="panel-sub">Registration and identity details.</p>
+              </div>
+              <span class="badge badge-blue" id="ovBadge">Active</span>
+            </div>
+            <div class="panel-body">
+              <dl class="detail-list">
+                <div class="detail-row"><dt>Registration</dt><dd id="ovReg">2TJEU</dd></div>
+                <div class="detail-row"><dt>MSN</dt><dd id="ovMsn">35157</dd></div>
+                <div class="detail-row"><dt>Customer</dt><dd>Challenge Air</dd></div>
+                <div class="detail-row"><dt>Maintenance facility</dt><dd>AIESL</dd></div>
+                <div class="detail-row"><dt>Data source</dt><dd class="mono">Challenge Air.XLSX (Google Drive)</dd></div>
+              </dl>
+              <p class="muted-note">Use the dropdown in the left panel to switch aircraft. All metrics and tabs update to the selected registration.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+      <!-- MATERIAL INFORMATION TAB -->
+      <section class="tab-panel" id="tab-material">
+        <div class="page-head">
+          <div>
+            <p class="eyebrow">Inventory &amp; procurement</p>
+            <h1 class="page-title">Material information</h1>
+            <p class="page-sub">Consumable and part requirements for <span class="inline-ac" id="matAcLabel">2TJEU (MSN 35157)</span>. Data is stored in the <span class="mono">Material Information</span> tab of the Google Sheet.</p>
+          </div>
+          <div class="page-head-actions">
+            <a class="btn btn-ghost" id="matSheetLink" href="#" target="_blank" rel="noopener">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+              Open Google Sheet
+            </a>
+            <button class="btn btn-ghost" id="btnMatEmbed" type="button">Show sheet view</button>
+            <button class="btn btn-primary admin-only" id="btnAddMaterial" type="button">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              Add material entry
+            </button>
+          </div>
+        </div>
+
+        <div class="panel embed-panel" id="matEmbedPanel" style="display:none;">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">Google Sheet view — Material Information</h2>
+              <p class="panel-sub">Live sheet embedded from Google Drive. Requires sheet view access.</p>
+            </div>
+            <button class="icon-btn" type="button" data-close-embed="matEmbedPanel" aria-label="Close embedded sheet">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+          <div class="embed-wrap"><iframe id="matEmbedFrame" title="Material Information Google Sheet" loading="lazy"></iframe></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">Material information register</h2>
+              <p class="panel-sub">Showing records for the selected aircraft. Admins can add new entries.</p>
+            </div>
+            <div class="panel-head-right">
+              <label class="search-wrap">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input type="search" id="matSearch" class="search-input" placeholder="Search WO, consumable, part..." />
+              </label>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table" id="matTable">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>AIESL WO No.</th>
+                  <th>Consumable Req.</th>
+                  <th>Qty</th>
+                  <th>Consumable Availability</th>
+                  <th>Consumable Order Status</th>
+                  <th>Part Req.</th>
+                  <th>Part Availability</th>
+                  <th>Part Order Status</th>
+                </tr>
+              </thead>
+              <tbody id="matTableBody">
+                <!-- rendered by JS -->
+              </tbody>
+            </table>
+          </div>
+          <div class="table-foot" id="matTableFoot">
+            <span id="matCount">0 records</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- CREATE ADDITIONAL WO TAB -->
+      <section class="tab-panel" id="tab-wo">
+        <div class="page-head">
+          <div>
+            <p class="eyebrow">AIESL work order</p>
+            <h1 class="page-title">Create additional work order</h1>
+            <p class="page-sub">Fill the AIESL WO format for the selected aircraft. Review the preview, then print.</p>
+          </div>
+          <div class="page-head-actions">
+            <button class="btn btn-ghost" id="btnWoClear" type="button">Clear form</button>
+            <button class="btn btn-primary" id="btnWoPrint" type="button">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+              Print WO
+            </button>
+          </div>
+        </div>
+
+        <div class="wo-layout">
+          <div class="panel wo-form-panel">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">Work order details</h2>
+                <p class="panel-sub">Fields marked * are recommended for a complete WO.</p>
+              </div>
+            </div>
+            <div class="panel-body">
+              <form id="woForm" class="form-grid" autocomplete="off">
+                <div class="field">
+                  <label for="woWpNo">WP No.</label>
+                  <input type="text" id="woWpNo" placeholder="e.g. WP-001" />
+                </div>
+                <div class="field">
+                  <label for="woNo">WO No. *</label>
+                  <input type="text" id="woNo" placeholder="e.g. AIESL/WO/..." />
+                </div>
+                <div class="field">
+                  <label for="woAcReg">A/C Reg. No. *</label>
+                  <select id="woAcReg">
+                    <option value="2TJEU">2TJEU</option>
+                    <option value="2TJET">2TJET</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="woCustomer">Customer</label>
+                  <input type="text" id="woCustomer" value="Challenge Air" />
+                </div>
+                <div class="field field-full">
+                  <label for="woTitle">Title / Description of Work *</label>
+                  <textarea id="woTitle" rows="3" placeholder="Describe the work to be performed"></textarea>
+                </div>
+                <div class="field">
+                  <label for="woCustomerRef">Customer WO. No. / Ref.</label>
+                  <input type="text" id="woCustomerRef" placeholder="Customer reference" />
+                </div>
+                <div class="field">
+                  <label for="woAta">ATA</label>
+                  <input type="text" id="woAta" placeholder="e.g. 32-00" />
+                </div>
+                <div class="field">
+                  <label for="woMsn">A/C MSN *</label>
+                  <input type="text" id="woMsn" placeholder="MSN" />
+                </div>
+                <div class="field">
+                  <label for="woEsn">ESN</label>
+                  <input type="text" id="woEsn" placeholder="ESN" />
+                </div>
+                <div class="field">
+                  <label for="woLoc">Loc / Position</label>
+                  <input type="text" id="woLoc" placeholder="Location / position" />
+                </div>
+                <div class="field">
+                  <label for="woRefManual">Referral Manual No.</label>
+                  <input type="text" id="woRefManual" placeholder="AMM/SB/AD/SL ref" />
+                </div>
+                <div class="field">
+                  <label for="woRev">Rev. No. &amp; Date</label>
+                  <input type="text" id="woRev" placeholder="Rev / date" />
+                </div>
+                <div class="field">
+                  <label for="woSkill">Skill</label>
+                  <input type="text" id="woSkill" placeholder="e.g. B1 / B2" />
+                </div>
+                <div class="field">
+                  <label for="woPreparedBy">Prepared by</label>
+                  <input type="text" id="woPreparedBy" placeholder="Name" />
+                </div>
+                <div class="field">
+                  <label for="woApprovedBy">Approved by</label>
+                  <input type="text" id="woApprovedBy" placeholder="Name" />
+                </div>
+                <div class="field">
+                  <label for="woDate">Date</label>
+                  <input type="date" id="woDate" />
+                </div>
+                <div class="field field-full">
+                  <label for="woSpecialTool">Special Tool / GSE</label>
+                  <input type="text" id="woSpecialTool" placeholder="Special tools / GSE required" />
+                </div>
+                <div class="field field-full">
+                  <label for="woMaterial">Material / Part Details</label>
+                  <textarea id="woMaterial" rows="3" placeholder="Part number, description, qty, serial/lot etc."></textarea>
+                </div>
+                <div class="field field-full">
+                  <label for="woInstruction">Work Instruction *</label>
+                  <textarea id="woInstruction" rows="5" placeholder="Step-by-step work instructions"></textarea>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <div class="panel wo-preview-panel">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">Printable preview</h2>
+                <p class="panel-sub">This preview follows the AIESL WO format and is what will be printed.</p>
+              </div>
+            </div>
+            <div class="panel-body wo-preview-wrap">
+              <div class="wo-sheet" id="woSheet">
+                <!-- rendered by JS -->
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <!-- MAINTENANCE RECORDS TAB -->
+      <section class="tab-panel" id="tab-maintenance">
+        <div class="page-head">
+          <div>
+            <p class="eyebrow">Maintenance control</p>
+            <h1 class="page-title">Maintenance records</h1>
+            <p class="page-sub">WO and DRC status tracking for <span class="inline-ac" id="maintAcLabel">2TJEU (MSN 35157)</span>. Entries update the <span class="mono">Maintenance</span> tab in the Google Sheet.</p>
+          </div>
+          <div class="page-head-actions">
+            <a class="btn btn-ghost" id="maintSheetLink" href="#" target="_blank" rel="noopener">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+              Open Google Sheet
+            </a>
+            <button class="btn btn-ghost" id="btnMaintEmbed" type="button">Show sheet view</button>
+            <button class="btn btn-primary admin-only" id="btnAddMaint" type="button">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              Add maintenance record
+            </button>
+          </div>
+        </div>
+
+        <div class="panel embed-panel" id="maintEmbedPanel" style="display:none;">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">Google Sheet view — Maintenance</h2>
+              <p class="panel-sub">Live sheet embedded from Google Drive. Requires sheet view access.</p>
+            </div>
+            <button class="icon-btn" type="button" data-close-embed="maintEmbedPanel" aria-label="Close embedded sheet">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+          <div class="embed-wrap"><iframe id="maintEmbedFrame" title="Maintenance Google Sheet" loading="lazy"></iframe></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">Maintenance register</h2>
+              <p class="panel-sub">WO status, DRC number and DRC status for the selected aircraft. DRC numbers are generated in sequence per aircraft (e.g. 2TJEU/001).</p>
+            </div>
+            <div class="panel-head-right">
+              <label class="search-wrap">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input type="search" id="maintSearch" class="search-input" placeholder="Search WO, DRC, status..." />
+              </label>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table" id="maintTable">
+              <thead>
+                <tr>
+                  <th>A/C</th>
+                  <th>WO No.</th>
+                  <th>WO Status</th>
+                  <th>Date</th>
+                  <th>DRC No.</th>
+                  <th>DRC Status</th>
+                  <th>Reason (Under Progress)</th>
+                  <th>Signed off (User)</th>
+                </tr>
+              </thead>
+              <tbody id="maintTableBody">
+                <!-- rendered by JS -->
+              </tbody>
+            </table>
+          </div>
+          <div class="table-foot">
+            <span id="maintCount">0 records</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- WORK STOPPAGE TAB -->
+      <section class="tab-panel" id="tab-stoppage">
+        <div class="page-head">
+          <div>
+            <p class="eyebrow">Hold items</p>
+            <h1 class="page-title">Work stoppage report</h1>
+            <p class="page-sub">WO/DRC items held because consumable or part order status is <strong>On Order</strong> (from Material Information). Saved to the <span class="mono">Work Stoppage</span> sheet in Google Drive.</p>
+          </div>
+          <div class="page-head-actions">
+            <button class="btn btn-ghost" id="btnStoppageRefresh" type="button">Refresh list</button>
+            <button class="btn btn-primary" id="btnStoppagePrint" type="button">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+              Print report
+            </button>
+          </div>
+        </div>
+
+        <div class="panel" id="stoppageReportPanel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">Work stoppage sheet</h2>
+              <p class="panel-sub" id="stoppageMeta">Generated from Material Information where order status is On Order.</p>
+            </div>
+            <div class="panel-head-right stoppage-actions">
+              <button class="btn btn-ghost btn-small" id="btnCopyStoppageLink" type="button">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                Copy shareable link
+              </button>
+              <a class="btn btn-ghost btn-small" id="stoppageSheetLink" href="#" target="_blank" rel="noopener">Open sheet</a>
+            </div>
+          </div>
+          <div class="report-print-header" id="reportPrintHeader">
+            <div class="report-print-brand">
+              <div class="report-print-title">AI ENGINEERING SERVICES LIMITED (AIESL)</div>
+              <div class="report-print-sub">Work Stoppage Report — Challenge Air</div>
+            </div>
+            <div class="report-print-meta">
+              <div><span class="rpl">Aircraft:</span> <span id="printStoppageAc">2TJEU (MSN 35157)</span></div>
+              <div><span class="rpl">Generated:</span> <span id="printStoppageDate"></span></div>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table" id="stoppageTable">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>A/C</th>
+                  <th>AIESL WO No.</th>
+                  <th>DRC No.</th>
+                  <th>Item Type</th>
+                  <th>Item / Description</th>
+                  <th>Qty</th>
+                  <th>Order Status</th>
+                  <th>Reason for Stoppage</th>
+                </tr>
+              </thead>
+              <tbody id="stoppageTableBody">
+                <!-- rendered by JS -->
+              </tbody>
+            </table>
+          </div>
+          <div class="table-foot">
+            <span id="stoppageCount">0 items on hold</span>
+          </div>
+          <div class="report-print-footer">
+            <div class="sign-line"><span>Prepared by:</span> <span class="line"></span></div>
+            <div class="sign-line"><span>Reviewed by:</span> <span class="line"></span></div>
+            <div class="sign-line"><span>Date:</span> <span class="line"></span></div>
+          </div>
+        </div>
+      </section>
+
+      <footer class="app-footer">
+        <span>Challenge Air maintenance dashboard &middot; AIESL</span>
+        <span class="app-footer-right">Frontend for GitHub Pages &middot; Backend: Google Apps Script + Google Sheet</span>
+      </footer>
+    </main>
+  </div>
+  <!-- ADD/EDIT MATERIAL MODAL -->
+  <div class="modal" id="materialModal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="materialModalTitle">
+    <div class="modal-backdrop" data-close-modal="materialModal"></div>
+    <div class="modal-panel">
+      <div class="modal-head">
+        <div>
+          <p class="eyebrow">Material Information tab</p>
+          <h2 class="modal-title" id="materialModalTitle">Add material entry</h2>
+          <p class="modal-sub">The record will be saved to the Material Information tab in the Google Sheet.</p>
+        </div>
+        <button class="icon-btn" type="button" data-close-modal="materialModal" aria-label="Close">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="materialForm" class="modal-body form-grid" autocomplete="off">
+        <div class="field">
+          <label for="matDate">Date *</label>
+          <input type="date" id="matDate" required />
+        </div>
+        <div class="field">
+          <label for="matAc">A/C Reg. *</label>
+          <select id="matAc" required>
+            <option value="2TJEU">2TJEU (MSN 35157)</option>
+            <option value="2TJET">2TJET (MSN 35160)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="matWoNo">AIESL WO No. *</label>
+          <input type="text" id="matWoNo" required placeholder="WO number" />
+        </div>
+        <div class="field">
+          <label for="matConsumableReq">Consumable Req.</label>
+          <input type="text" id="matConsumableReq" placeholder="Consumable description" />
+        </div>
+        <div class="field">
+          <label for="matQty">Qty</label>
+          <input type="number" id="matQty" min="0" step="1" placeholder="0" />
+        </div>
+        <div class="field">
+          <label for="matConsumableAvail">Consumable Availability Status</label>
+          <select id="matConsumableAvail">
+            <option value="">Select status</option>
+            <option value="Available">Available</option>
+            <option value="Not Available">Not Available</option>
+            <option value="Partial">Partial</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="matConsumableOrder">Consumable Order Status</label>
+          <select id="matConsumableOrder">
+            <option value="">Select status</option>
+            <option value="On Order">On Order</option>
+            <option value="Received">Received</option>
+            <option value="Not Required">Not Required</option>
+            <option value="N/A">N/A</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="matPartReq">Part Req.</label>
+          <input type="text" id="matPartReq" placeholder="Part number / description" />
+        </div>
+        <div class="field">
+          <label for="matPartAvail">Part Availability Status</label>
+          <select id="matPartAvail">
+            <option value="">Select status</option>
+            <option value="Available">Available</option>
+            <option value="Not Available">Not Available</option>
+            <option value="Partial">Partial</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="matPartOrder">Part Order Status</label>
+          <select id="matPartOrder">
+            <option value="">Select status</option>
+            <option value="On Order">On Order</option>
+            <option value="Received">Received</option>
+            <option value="Not Required">Not Required</option>
+            <option value="N/A">N/A</option>
+          </select>
+        </div>
+        <div class="form-message field-full" id="matFormMsg" aria-live="polite"></div>
+        <div class="modal-foot field-full">
+          <button type="button" class="btn btn-ghost" data-close-modal="materialModal">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="matSaveBtn">Save to Google Sheet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ADD MAINTENANCE MODAL -->
+  <div class="modal" id="maintModal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="maintModalTitle">
+    <div class="modal-backdrop" data-close-modal="maintModal"></div>
+    <div class="modal-panel">
+      <div class="modal-head">
+        <div>
+          <p class="eyebrow">Maintenance tab</p>
+          <h2 class="modal-title" id="maintModalTitle">Add maintenance record</h2>
+          <p class="modal-sub">Save a WO/DRC record to the Maintenance tab. A DRC number is generated per aircraft when a DRC status is entered.</p>
+        </div>
+        <button class="icon-btn" type="button" data-close-modal="maintModal" aria-label="Close">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="maintForm" class="modal-body form-grid" autocomplete="off">
+        <div class="field">
+          <label for="maintAc">A/C Reg. *</label>
+          <select id="maintAc" required>
+            <option value="2TJEU">2TJEU (MSN 35157)</option>
+            <option value="2TJET">2TJET (MSN 35160)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="maintWoNo">WO No. *</label>
+          <input type="text" id="maintWoNo" required placeholder="WO number" />
+        </div>
+        <div class="field">
+          <label for="maintWoStatus">WO Status *</label>
+          <select id="maintWoStatus" required>
+            <option value="Open">Open</option>
+            <option value="Under Progress">Under Progress</option>
+            <option value="Closed">Closed</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="maintDate">Date *</label>
+          <input type="date" id="maintDate" required />
+        </div>
+        <div class="field">
+          <label for="maintDrcStatus">DRC Status</label>
+          <select id="maintDrcStatus">
+            <option value="">No DRC / Select</option>
+            <option value="Open">Open</option>
+            <option value="Under Progress">Under Progress</option>
+            <option value="Closed">Closed</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="maintDrcNo">DRC No. (auto)</label>
+          <input type="text" id="maintDrcNo" placeholder="Generated on save (e.g. 2TJEU/001)" readonly class="input-readonly" />
+        </div>
+        <div class="field field-full" id="maintReasonWrap" style="display:none;">
+          <label for="maintReason">Reason for Under Progress *</label>
+          <textarea id="maintReason" rows="3" placeholder="Enter reason why WO/DRC is under progress"></textarea>
+        </div>
+        <p class="field-full muted-note" style="margin-top:-4px;">The signed-off user will be recorded as the admin user ID when saved.</p>
+        <div class="form-message field-full" id="maintFormMsg" aria-live="polite"></div>
+        <div class="modal-foot field-full">
+          <button type="button" class="btn btn-ghost" data-close-modal="maintModal">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="maintSaveBtn">Save to Google Sheet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ADMIN LOGIN MODAL -->
+  <div class="modal" id="adminModal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="adminModalTitle">
+    <div class="modal-backdrop" data-close-modal="adminModal"></div>
+    <div class="modal-panel modal-panel-small">
+      <div class="modal-head">
+        <div>
+          <p class="eyebrow">Admin access</p>
+          <h2 class="modal-title" id="adminModalTitle">Admin login</h2>
+          <p class="modal-sub">Sign in to add Material and Maintenance records. (Demo: any non-empty ID/PIN works when backend is not connected.)</p>
+        </div>
+        <button class="icon-btn" type="button" data-close-modal="adminModal" aria-label="Close">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="adminForm" class="modal-body form-grid form-grid-single" autocomplete="off">
+        <div class="field">
+          <label for="adminId">User ID</label>
+          <input type="text" id="adminId" placeholder="e.g. AIESL-ADMIN" required />
+        </div>
+        <div class="field">
+          <label for="adminPin">PIN / Password</label>
+          <input type="password" id="adminPin" placeholder="Enter PIN" required />
+        </div>
+        <div class="form-message" id="adminFormMsg" aria-live="polite"></div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-ghost" data-close-modal="adminModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Sign in</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- CONFIG / SETUP NOTICE (shown when no backend) -->
+  <div class="modal" id="setupModal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="setupModalTitle">
+    <div class="modal-backdrop" data-close-modal="setupModal"></div>
+    <div class="modal-panel">
+      <div class="modal-head">
+        <div>
+          <p class="eyebrow">Connection</p>
+          <h2 class="modal-title" id="setupModalTitle">Connect Google Sheet backend</h2>
+          <p class="modal-sub">The dashboard is running in demo mode. To read/write the real "Challenge Air.XLSX" data, deploy the included Apps Script and paste its Web App URL into <span class="mono">config.js</span>.</p>
+        </div>
+        <button class="icon-btn" type="button" data-close-modal="setupModal" aria-label="Close">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <ol class="setup-steps">
+          <li>Open the Google Sheet <span class="mono">Challenge Air.XLSX</span> (on Google Drive).</li>
+          <li>Go to <strong>Extensions &rarr; Apps Script</strong> and paste the code from <span class="mono">apps-script/Code.gs</span> (included in this project).</li>
+          <li>Set the <span class="mono">SPREADSHEET_ID</span> (and optionally an <span class="mono">ADMIN_PIN</span>) at the top of the script.</li>
+          <li>Click <strong>Deploy &rarr; New deployment &rarr; Web app</strong>. Execute as <em>Me</em>, access: <em>Anyone</em> (or your org). Copy the Web App URL.</li>
+          <li>Open <span class="mono">config.js</span> in this frontend and set <span class="mono">API_BASE_URL</span> to that URL. Also set <span class="mono">SHEET_URL</span> to the Google Sheet share link.</li>
+          <li>Commit/push to GitHub. The dashboard will switch from Demo mode to Live.</li>
+        </ol>
+        <div class="setup-note">
+          <strong>Note:</strong> The sheet must have tabs named <span class="mono">WO</span>, <span class="mono">Maintenance</span>, and <span class="mono">Material Information</span> (matching the column layout described in the spec). The Apps Script will create a <span class="mono">Work Stoppage</span> tab automatically if missing.
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-primary" data-close-modal="setupModal">Got it</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-wrap" id="toastWrap" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
