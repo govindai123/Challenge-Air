@@ -26,9 +26,11 @@
     pendingSap: '',
     editingMaintRow: 0,
     editingDrcNo: '',
+    maintSchemaVersion: 0,
     loading: false,
     // Data arrays from backend (or demo)
     wo: [],           // WO tab rows
+    woDetails: [],     // Full WO tab details (read-only WO Details tab)
     maintenance: [],  // Maintenance tab rows
     material: [],     // Material Information tab rows
     stoppage: []      // Work Stoppage rows
@@ -48,14 +50,20 @@
       { ac: '2TJET', woNo: 'AIESL-CA-102', ref: 'WO-102', note: 'Issued' },
       { ac: '2TJET', woNo: 'AIESL-CA-103', ref: 'WO-103', note: 'Issued' }
     ];
+    state.woDetails = [
+      { slNo: 1, ac: '2TJEU', date: '2026-11-24', customerRef: '35160-1', wpNo: 'ISO-004761-26', woNo: 'AIESL-CA-001', subject: 'Engine borescope inspection', issueDate: '2026-11-24', startDate: '2026-11-26' },
+      { slNo: 2, ac: '2TJEU', date: '2026-12-02', customerRef: 'ADDITIONAL', wpNo: 'ISO-004790-27', woNo: 'AIESL-CA-005', subject: 'Additional ballast placement as per customer mail', issueDate: '2026-12-02', startDate: '2026-12-02' },
+      { slNo: 3, ac: '2TJET', date: '2026-11-24', customerRef: 'WO/USWC#:1/78', wpNo: 'ISO-004790-26', woNo: 'AIESL-CA-101', subject: 'Re-preservation and maintenance requirements (Engine 1)', issueDate: '', startDate: '' }
+    ];
+    state.maintSchemaVersion = 2;
     state.maintenance = [
       { ac: '2TJEU', woNo: 'AIESL-CA-001', status: 'Closed', date: '2026-03-05', description: 'Engine borescope inspection', closingDate: '2026-03-06', drcNo: '', drcStatus: '', reason: '', signedOff: 'ADMIN' },
       { ac: '2TJEU', woNo: 'AIESL-CA-002', status: 'Closed', date: '2026-03-08', description: 'Landing gear check', closingDate: '2026-03-09', drcNo: '', drcStatus: '', reason: '', signedOff: 'ADMIN' },
-      { ac: '2TJEU', woNo: 'AIESL-CA-003', status: '', date: '2026-03-12', description: 'Hydraulic leak at fitting', closingDate: '', drcNo: '2TJEU/001', drcStatus: 'Open', reason: '', signedOff: 'ADMIN' },
+      { ac: '2TJEU', woNo: '', status: '', date: '2026-03-12', description: 'Hydraulic leak at fitting', closingDate: '', drcNo: '2TJEU/001', drcStatus: 'Open', reason: '', signedOff: 'ADMIN' },
       { ac: '2TJEU', woNo: 'AIESL-CA-004', status: 'Open', date: '2026-03-15', description: 'Cabin lighting defect', closingDate: '', drcNo: '', drcStatus: '', reason: '', signedOff: 'ADMIN' },
-      { ac: '2TJEU', woNo: 'AIESL-CA-005', status: '', date: '2026-03-18', description: 'Brake wear beyond limit', closingDate: '', drcNo: '2TJEU/002', drcStatus: 'Under Progress', reason: 'Part on order', signedOff: 'ADMIN' },
+      { ac: '2TJEU', woNo: '', status: '', date: '2026-03-18', description: 'Brake wear beyond limit', closingDate: '', drcNo: '2TJEU/002', drcStatus: 'Under Progress', reason: 'Part on order', signedOff: 'ADMIN' },
       { ac: '2TJET', woNo: 'AIESL-CA-101', status: 'Closed', date: '2026-03-06', description: 'APU inspection', closingDate: '2026-03-07', drcNo: '', drcStatus: '', reason: '', signedOff: 'ADMIN' },
-      { ac: '2TJET', woNo: 'AIESL-CA-102', status: '', date: '2026-03-14', description: 'Avionics fault message', closingDate: '', drcNo: '2TJET/001', drcStatus: 'Open', reason: 'Troubleshooting in progress', signedOff: 'ADMIN' },
+      { ac: '2TJET', woNo: '', status: '', date: '2026-03-14', description: 'Avionics fault message', closingDate: '', drcNo: '2TJET/001', drcStatus: 'Open', reason: 'Troubleshooting in progress', signedOff: 'ADMIN' },
       { ac: '2TJET', woNo: 'AIESL-CA-103', status: 'Open', date: '2026-03-20', description: 'Seat track inspection', closingDate: '', drcNo: '', drcStatus: '', reason: '', signedOff: 'ADMIN' }
     ];
     state.material = [
@@ -192,30 +200,137 @@
     });
   }
 
-  function looksLikeDate(v) {
-    return /^\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4}$/.test(String(v || '').trim());
+  function normalizeWoDetailRows(rows) {
+    return (rows || []).map(function (r, i) {
+      var refVal = (r.customerRef !== undefined && r.customerRef !== null && r.customerRef !== '')
+        ? r.customerRef
+        : (r.count !== undefined && r.count !== null ? r.count : '');
+      return {
+        slNo: (r.slNo !== undefined && r.slNo !== null && r.slNo !== '') ? r.slNo : (i + 1),
+        ac: String(r.ac || '').trim(),
+        date: r.date || '',
+        customerRef: refVal,
+        wpNo: r.wpNo || '',
+        woNo: r.woNo || '',
+        subject: r.subject || '',
+        issueDate: r.issueDate || '',
+        startDate: r.startDate || ''
+      };
+    });
   }
-  function normalizeMaintenanceRows(rows) {
-    return (rows || []).map(function (r) {
-      // Compensate for older backend mapping where col B(Date Issue/reported) landed in woNo:
-      // old woNo=B, status=D, date=E(DRC No.), drcNo=F(DRC Status), drcStatus=G(Description),
-      // reason=H(Closing Date). (Col C WO No. is not sent by the old mapping.)
-      if (looksLikeDate(r.woNo)) {
-        return {
-          ac: r.ac || '',
-          date: r.woNo || '',
-          woNo: '',
-          status: r.status || '',
-          drcNo: r.date || '',
-          drcStatus: r.drcNo || '',
-          description: r.drcStatus || '',
-          closingDate: r.reason || '',
-          reason: '',
-          signedOff: r.signedOff || '',
-          rowNumber: r.rowNumber
-        };
+
+  function parseCsvText(text) {
+    var src = String(text || '').replace(/^﻿/, '');
+    var rows = [];
+    var row = [];
+    var field = '';
+    var inQuotes = false;
+    for (var i = 0; i < src.length; i++) {
+      var ch = src[i];
+      if (inQuotes) {
+        if (ch === '"') {
+          if (src[i + 1] === '"') { field += '"'; i++; }
+          else inQuotes = false;
+        } else {
+          field += ch;
+        }
+      } else if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === ',') {
+        row.push(field); field = '';
+      } else if (ch === '\n' || ch === '\r') {
+        if (ch === '\r' && src[i + 1] === '\n') i++;
+        row.push(field); field = '';
+        rows.push(row); row = [];
+      } else {
+        field += ch;
       }
-      return r;
+    }
+    if (field !== '' || row.length) { row.push(field); rows.push(row); }
+    return rows;
+  }
+
+  function woDetailsFromCsv(csvText) {
+    var grid = parseCsvText(csvText);
+    if (!grid.length) return null;
+    var keyHeaders = grid[0].map(function (h) { return String(h || '').toLowerCase().replace(/[^a-z0-9]/g, ''); });
+    // Safety check: must be the WO tab (has A/C and WO no. headers), never the User tab.
+    var hasAcHeader = keyHeaders.some(function (h) { return h === 'ac'; });
+    var hasWoHeader = keyHeaders.some(function (h) { return h.indexOf('wono') !== -1; });
+    if (!hasAcHeader || !hasWoHeader) return null;
+
+    function findCol(pred, fallback) {
+      for (var i = 0; i < keyHeaders.length; i++) if (pred(keyHeaders[i])) return i;
+      return fallback;
+    }
+    var cSl = findCol(function (h) { return h === 'slno' || h.indexOf('slno') === 0; }, 0);
+    var cAc = findCol(function (h) { return h === 'ac'; }, 1);
+    var cDate = findCol(function (h) { return h === 'date'; }, 2);
+    var cRef = findCol(function (h) { return h.indexOf('customerreq') !== -1; }, 3);
+    var cWp = findCol(function (h) { return h.indexOf('wpno') !== -1; }, 4);
+    var cWo = findCol(function (h) { return h.indexOf('wono') !== -1 && h.indexOf('wpno') === -1; }, 5);
+    var cSub = findCol(function (h) { return h === 'subject'; }, 6);
+    var cIss = findCol(function (h) { return h.indexOf('issuedate') !== -1; }, 7);
+    var cStart = findCol(function (h) { return h.indexOf('startdate') !== -1; }, 8);
+
+    var out = [];
+    for (var r = 1; r < grid.length; r++) {
+      var line = grid[r];
+      function cell(idx) { return (idx < line.length && line[idx] !== undefined) ? String(line[idx]).trim() : ''; }
+      var rec = {
+        slNo: cell(cSl),
+        ac: cell(cAc),
+        date: cell(cDate),
+        customerRef: cell(cRef),
+        wpNo: cell(cWp),
+        woNo: cell(cWo),
+        subject: cell(cSub),
+        issueDate: cell(cIss),
+        startDate: cell(cStart)
+      };
+      if (!rec.ac && !rec.woNo && !rec.subject && !rec.customerRef) continue;
+      if (norm(rec.ac) === 'ac' && norm(rec.woNo).indexOf('wo no') !== -1) continue; // repeated header row
+      if (rec.slNo === '') rec.slNo = out.length + 1;
+      out.push(rec);
+    }
+    return out;
+  }
+
+  async function fetchWoDetailsCsv() {
+    try {
+      var match = String(CFG.SHEET_URL || '').match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+      if (!match) return null;
+      // Note: the sheet tab is named "WO " (trailing space). "WO" without space resolves to User tab.
+      var url = 'https://docs.google.com/spreadsheets/d/' + match[1] +
+        '/gviz/tq?tqx=out:csv&sheet=' + encodeURIComponent('WO ') + '&_ts=' + Date.now();
+      var res = await fetch(url, { method: 'GET', cache: 'no-store' });
+      if (!res.ok) return null;
+      var text = await res.text();
+      return woDetailsFromCsv(text);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function normalizeMaintenanceRows(rows, isV2) {
+    if (isV2) return rows || [];
+    // Legacy backend (before maintSchemaVersion 2) mapped Maintenance columns shifted:
+    // woNo<-col B(date), status<-col D, date<-col E(DRC No.), drcNo<-col F(DRC Status),
+    // drcStatus<-col G(Description), reason<-col H(Closing Date). Map back to real fields.
+    return (rows || []).map(function (r) {
+      return {
+        ac: r.ac || '',
+        date: r.woNo || '',
+        woNo: '',
+        status: r.status || '',
+        drcNo: r.date || '',
+        drcStatus: r.drcNo || '',
+        description: r.drcStatus || '',
+        closingDate: r.reason || '',
+        reason: '',
+        signedOff: r.signedOff || '',
+        rowNumber: r.rowNumber
+      };
     });
   }
 
@@ -229,11 +344,17 @@
     setConnStatus('loading');
     try {
       // Cache-bust so the browser/proxy always fetches the latest Google Sheet state.
-      var data = await apiGet('getAll');
+      // Also read the WO tab directly for full WO Details columns (works for viewers & admins).
+      var settled = await Promise.allSettled([apiGet('getAll'), fetchWoDetailsCsv()]);
+      if (settled[0].status !== 'fulfilled') throw settled[0].reason;
+      var data = settled[0].value;
+      var csvWoDetails = settled[1].status === 'fulfilled' ? settled[1].value : null;
       // Expect { ok:true, wo:[], maintenance:[], material:[], stoppage:[] }
       if (data && data.ok === false) throw new Error(data.error || 'Backend error');
+      state.maintSchemaVersion = Number(data.maintSchemaVersion || 0);
       state.wo = Array.isArray(data.wo) ? data.wo : [];
-      state.maintenance = normalizeMaintenanceRows(Array.isArray(data.maintenance) ? data.maintenance : []);
+      state.woDetails = (csvWoDetails !== null) ? csvWoDetails : normalizeWoDetailRows(state.wo);
+      state.maintenance = normalizeMaintenanceRows(Array.isArray(data.maintenance) ? data.maintenance : [], state.maintSchemaVersion >= 2);
       state.material = normalizeMaterialRows(Array.isArray(data.material) ? data.material : []);
       state.stoppage = Array.isArray(data.stoppage) ? data.stoppage : [];
       state.meta = data.meta || null;
@@ -400,6 +521,7 @@
   function renderAll() {
     renderAcContext();
     renderOverview();
+    renderWoDetailsTable();
     renderMaterialTable();
     renderMaintTable();
     renderStoppageTable();
@@ -411,6 +533,8 @@
     $('acCardReg').textContent = ac.reg;
     $('acCardMsn').textContent = ac.msn;
     $('ovAcLabel').textContent = acLabel();
+    var woDetailsAcLabel = $('woDetailsAcLabel');
+    if (woDetailsAcLabel) woDetailsAcLabel.textContent = acLabel();
     $('matAcLabel').textContent = acLabel();
     $('maintAcLabel').textContent = acLabel();
     $('ovReg').textContent = ac.reg;
@@ -435,6 +559,8 @@
     var mat = tabs.MATERIAL || base;
     var maint = tabs.MAINTENANCE || base;
     var stop = tabs.WORK_STOPPAGE || base;
+    var wo = tabs.WO || base;
+    setLink('woSheetLink', wo);
     setLink('matSheetLink', mat);
     setLink('maintSheetLink', maint);
     setLink('stoppageSheetLink', stop);
@@ -526,6 +652,39 @@
     $('matCount').textContent = rows.length + ' record' + (rows.length === 1 ? '' : 's');
   }
 
+  function renderWoDetailsTable() {
+    var searchEl = $('woDetailsSearch');
+    var q = norm((searchEl && searchEl.value) || '');
+    var rows = (state.woDetails || []).filter(function (r) {
+      return norm(r.ac) === norm(state.selectedReg);
+    }).filter(function (r) {
+      if (!q) return true;
+      var hay = [r.slNo, r.ac, r.date, r.customerRef, r.wpNo, r.woNo, r.subject, r.issueDate, r.startDate].join(' ').toLowerCase();
+      return hay.indexOf(q) !== -1;
+    });
+    var tbody = $('woDetailsTableBody');
+    if (!tbody) return;
+    if (!rows.length) {
+      tbody.innerHTML = '<tr class="empty-row"><td colspan="9">No WO details found for ' + esc(state.selectedReg) + '.</td></tr>';
+    } else {
+      tbody.innerHTML = rows.map(function (r) {
+        return '<tr>' +
+          '<td>' + esc(r.slNo) + '</td>' +
+          '<td><strong>' + esc(r.ac) + '</strong></td>' +
+          '<td>' + esc(niceDate(r.date)) + '</td>' +
+          '<td>' + esc(r.customerRef) + '</td>' +
+          '<td class="mono">' + esc(r.wpNo) + '</td>' +
+          '<td class="mono">' + esc(r.woNo) + '</td>' +
+          '<td>' + esc(r.subject) + '</td>' +
+          '<td>' + esc(niceDate(r.issueDate)) + '</td>' +
+          '<td>' + esc(niceDate(r.startDate)) + '</td>' +
+        '</tr>';
+      }).join('');
+    }
+    var countEl = $('woDetailsCount');
+    if (countEl) countEl.textContent = rows.length + ' record' + (rows.length === 1 ? '' : 's');
+  }
+
   function renderMaintTable() {
     var q = norm(($('maintSearch').value || ''));
     var rows = getMaintFor(state.selectedReg).filter(function (r) {
@@ -538,15 +697,17 @@
       tbody.innerHTML = '<tr class="empty-row"><td colspan="' + (state.isAdmin ? 11 : 10) + '">No maintenance records found for ' + esc(state.selectedReg) + '.</td></tr>';
     } else {
       tbody.innerHTML = rows.map(function (r) {
+        // A single line is EITHER a WO or a DRC - never show both on one line.
+        var isDrc = isDrcRow(r);
         return '<tr>' +
           '<td><strong>' + esc(r.ac) + '</strong></td>' +
           '<td>' + esc(niceDate(r.date)) + '</td>' +
-          '<td class="mono">' + esc(r.woNo) + '</td>' +
+          '<td class="mono">' + (isDrc ? '—' : esc(r.woNo || '—')) + '</td>' +
           '<td>' + esc(r.description || '') + '</td>' +
-          '<td>' + statusPill(r.status) + '</td>' +
+          '<td>' + (isDrc ? '<span class="pill pill-gray">—</span>' : statusPill(r.status)) + '</td>' +
           '<td>' + esc(niceDate(r.closingDate)) + '</td>' +
-          '<td class="mono">' + esc(r.drcNo || '—') + '</td>' +
-          '<td>' + statusPill(r.drcStatus) + '</td>' +
+          '<td class="mono">' + (isDrc ? esc(r.drcNo || '—') : '—') + '</td>' +
+          '<td>' + (isDrc ? statusPill(r.drcStatus) : '<span class="pill pill-gray">—</span>') + '</td>' +
           '<td>' + esc(r.reason || '') + '</td>' +
           '<td>' + esc(r.signedOff || '') + '</td>' +
           '<td class="admin-only-col"><button type="button" class="btn btn-ghost btn-small" data-edit-maint="' + esc(r.rowNumber || '') + '">Edit</button></td>' +
@@ -779,6 +940,7 @@
     // Search filters
     $('matSearch').addEventListener('input', renderMaterialTable);
     $('maintSearch').addEventListener('input', renderMaintTable);
+    $('woDetailsSearch').addEventListener('input', renderWoDetailsTable);
 
     // Admin
     $('adminBtn').addEventListener('click', function () {
@@ -827,7 +989,7 @@
       if (!ensureAdmin('Admin login required to edit maintenance records.')) return;
       var rowNum = Number(btn.getAttribute('data-edit-maint') || 0);
       var row = state.maintenance.filter(function (r) { return Number(r.rowNumber) === rowNum; })[0] || null;
-      var type = (row && (row.drcStatus || row.drcNo)) ? 'DRC' : 'WO';
+      var type = (row && isDrcRow(row)) ? 'DRC' : 'WO';
       prepMaintForm(type, row, rowNum);
       openModal('maintModal');
     });
@@ -875,6 +1037,7 @@
     var label = {
       overview: 'Overview',
       material: 'Material Information',
+      'wo-details': 'WO Details',
       wo: 'Create Additional WO',
       maintenance: 'Maintenance Records',
       stoppage: 'Work Stoppage'
@@ -1129,46 +1292,86 @@
   }
 
   // -------------------- Maintenance form --------------------
+  function setMaintControlState(wrap, control, visible) {
+    if (wrap) {
+      wrap.hidden = !visible;
+      wrap.style.display = visible ? '' : 'none';
+    }
+    if (control) {
+      control.disabled = !visible;
+      control.required = false;
+    }
+  }
+
   function prepMaintForm(type, row, rowNumber) {
     $('maintForm').reset();
     state.editingMaintRow = Number(rowNumber || 0);
-    state.editingDrcNo = (row && row.drcNo) || '';
-    type = type || 'WO';
+    type = type === 'DRC' ? 'DRC' : 'WO';
+    state.editingDrcNo = (type === 'DRC' && row && row.drcNo) ? String(row.drcNo) : '';
+
     $('maintDate').value = toDateInputValue(row && row.date) || isoDate(new Date());
     $('maintAc').value = (row && row.ac) || state.selectedReg;
-    $('maintWoNo').value = (row && row.woNo) || '';
     $('maintDesc').value = (row && row.description) || '';
     $('maintClosingDate').value = toDateInputValue(row && row.closingDate) || '';
-    $('maintWoStatus').value = (row && row.status) || 'Open';
-    $('maintDrcStatus').value = (row && type === 'DRC' && row.drcStatus) || '';
-    $('maintDrcNo').value = (row && type === 'DRC' && row.drcNo) || '';
     $('maintReason').value = (row && row.reason) || '';
+
+    // Pre-fill ONLY the fields belonging to the chosen type.
+    $('maintWoNo').value = (type === 'WO' && row && row.woNo) ? row.woNo : '';
+    $('maintWoStatus').value = (type === 'WO' && row && row.status) ? row.status : 'Open';
+    $('maintDrcStatus').value = (type === 'DRC' && row && row.drcStatus) ? row.drcStatus : '';
+    $('maintDrcNo').value = state.editingDrcNo;
+
     $('maintEntryType').value = type;
-    $('maintModalTitle').textContent = state.editingMaintRow ? 'Update maintenance record' : (type === 'DRC' ? 'Enter DRC record' : 'Update WO');
+    // When editing an existing line, lock its type: a WO line stays WO, a DRC line stays DRC.
+    $('maintEntryType').disabled = !!state.editingMaintRow;
+
+    $('maintModalTitle').textContent = type === 'DRC'
+      ? (state.editingMaintRow ? 'Update DRC' : 'Enter DRC')
+      : (state.editingMaintRow ? 'Update Work Order (WO)' : 'Update Work Order (WO)');
+
     $('maintFormMsg').className = 'form-message';
     $('maintFormMsg').textContent = '';
     populateWoDatalist('maintWoList', $('maintAc').value);
     syncMaintEntryMode();
+
+    if (hasBackend() && Number(state.maintSchemaVersion || 0) < 2) {
+      showFormMsg($('maintFormMsg'), 'Backend update required: the live Apps Script is still running the old Maintenance mapping. Please deploy the updated Code.gs (Deploy > Manage deployments > Edit > New version). Maintenance saving is temporarily locked to prevent mixing WO and DRC columns.', 'info');
+    }
   }
 
   function syncMaintEntryMode() {
-    var type = $('maintEntryType').value || 'WO';
+    var type = $('maintEntryType').value === 'DRC' ? 'DRC' : 'WO';
     var isDrc = type === 'DRC';
-    $('maintWoStatusWrap').style.display = isDrc ? 'none' : '';
-    $('maintDrcStatusWrap').style.display = isDrc ? '' : 'none';
-    $('maintDrcNoWrap').style.display = isDrc ? '' : 'none';
+    $('maintEntryType').disabled = !!state.editingMaintRow;
+
+    // WO-only controls: completely absent in DRC mode.
+    setMaintControlState($('maintWoNoWrap'), $('maintWoNo'), !isDrc);
+    setMaintControlState($('maintWoStatusWrap'), $('maintWoStatus'), !isDrc);
+    $('maintWoNo').required = !isDrc;
     $('maintWoStatus').required = !isDrc;
+
+    // DRC-only controls: completely absent in WO mode.
+    setMaintControlState($('maintDrcStatusWrap'), $('maintDrcStatus'), isDrc);
+    setMaintControlState($('maintDrcNoWrap'), $('maintDrcNo'), isDrc);
     $('maintDrcStatus').required = isDrc;
+
+    if (isDrc) {
+      // Never carry WO No. into a DRC entry.
+      $('maintWoNo').value = '';
+      $('maintWoStatus').value = 'Open';
+    } else {
+      // Never carry DRC fields into a WO entry.
+      $('maintDrcStatus').value = '';
+      $('maintDrcNo').value = '';
+      if (!$('maintWoStatus').value) $('maintWoStatus').value = 'Open';
+    }
+
     $('maintDescLabel').textContent = isDrc ? 'DRC Description *' : 'Description';
     $('maintDesc').placeholder = isDrc ? 'Enter DRC description (required for DRC counting)' : 'Description';
     $('maintDesc').required = isDrc;
     $('maintModeNote').textContent = isDrc
-      ? 'DRC entry: DRC description is required. If description is not entered, it will not be counted as a DRC.'
-      : 'WO entry: updates work order status/details only (no DRC counting).';
-    if (!isDrc) {
-      $('maintDrcStatus').value = '';
-      $('maintDrcNo').value = '';
-    }
+      ? 'DRC entry only: updates DRC details, never Work Order details. A DRC is counted only when DRC Description is entered.'
+      : 'Work Order entry only: updates WO details and WO Status, never DRC details.';
     $('maintSaveBtn').textContent = isDrc
       ? (state.editingMaintRow ? 'Update DRC' : 'Save DRC')
       : (state.editingMaintRow ? 'Update WO' : 'Save WO');
@@ -1176,13 +1379,12 @@
   }
 
   function syncMaintReasonVisibility() {
-    var type = $('maintEntryType').value || 'WO';
-    var isDrc = type === 'DRC';
-    var woStatus = $('maintWoStatus').value;
-    var drcStatus = $('maintDrcStatus').value;
-    var show = isDrc ? (norm(drcStatus) === 'under progress') : (norm(woStatus) === 'under progress');
-    $('maintReasonWrap').style.display = show ? '' : 'none';
+    var isDrc = $('maintEntryType').value === 'DRC';
+    var activeStatus = isDrc ? $('maintDrcStatus').value : $('maintWoStatus').value;
+    var show = norm(activeStatus) === 'under progress';
+    setMaintControlState($('maintReasonWrap'), $('maintReason'), show);
     $('maintReason').required = show;
+    $('maintReason').placeholder = isDrc ? 'Enter reason why DRC is under progress' : 'Enter reason why WO is under progress';
     updateMaintDrcPreview();
   }
 
@@ -1206,7 +1408,7 @@
     var drcStatus = $('maintDrcStatus').value;
     var ac = $('maintAc').value || state.selectedReg;
     if (type === 'DRC' && drcStatus) {
-      // Preview next number (actual is confirmed by backend on save)
+      // Preview next number (actual is assigned by backend on save)
       $('maintDrcNo').value = state.editingDrcNo || nextDrcNoFor(ac);
     } else {
       $('maintDrcNo').value = '';
@@ -1217,30 +1419,36 @@
     e.preventDefault();
     if (!ensureAdmin()) return;
     var msg = $('maintFormMsg');
-    msg.className = 'form-message';
 
-    var entryType = $('maintEntryType').value || 'WO';
+    if (hasBackend() && Number(state.maintSchemaVersion || 0) < 2) {
+      showFormMsg(msg, 'Cannot save to the old backend mapping (it writes WO and DRC into wrong columns). Please paste the updated apps-script/Code.gs into Apps Script and deploy a New version first, then reload this page.', 'error');
+      return;
+    }
+
+    var entryType = $('maintEntryType').value === 'DRC' ? 'DRC' : 'WO';
     var isDrc = entryType === 'DRC';
+    // Build a payload that contains ONLY the selected type's fields.
     var record = {
       entryType: entryType,
       rowNumber: state.editingMaintRow || 0,
       ac: $('maintAc').value,
-      woNo: $('maintWoNo').value.trim(),
-      description: $('maintDesc').value.trim(),
-      status: isDrc ? '' : $('maintWoStatus').value,
       date: $('maintDate').value,
-      drcNo: isDrc ? $('maintDrcNo').value.trim() : '',
-      drcStatus: isDrc ? $('maintDrcStatus').value : '',
-      reason: $('maintReason').value.trim(),
+      description: $('maintDesc').value.trim(),
       closingDate: $('maintClosingDate').value,
+      reason: $('maintReason').value.trim(),
       signedOff: state.adminUser || ''
     };
 
-    if (!record.ac || !record.woNo || !record.date) {
-      showFormMsg(msg, 'A/C, WO No. and Date of Issue/Reported are required.', 'error');
+    if (!record.ac || !record.date) {
+      showFormMsg(msg, 'A/C and Date of Issue/Reported are required.', 'error');
       return;
     }
+
     if (isDrc) {
+      record.woNo = '';
+      record.status = '';
+      record.drcNo = $('maintDrcNo').value.trim();
+      record.drcStatus = $('maintDrcStatus').value;
       if (!record.drcStatus) {
         showFormMsg(msg, 'Please select DRC Status.', 'error');
         return;
@@ -1256,6 +1464,14 @@
       if (!record.drcNo) record.drcNo = nextDrcNoFor(record.ac);
       $('maintDrcNo').value = record.drcNo;
     } else {
+      record.woNo = $('maintWoNo').value.trim();
+      record.status = $('maintWoStatus').value;
+      record.drcNo = '';
+      record.drcStatus = '';
+      if (!record.woNo) {
+        showFormMsg(msg, 'WO No. is required for a work order entry.', 'error');
+        return;
+      }
       if (!record.status) {
         showFormMsg(msg, 'Please select WO Status.', 'error');
         return;
@@ -1264,8 +1480,6 @@
         showFormMsg(msg, 'Please enter a reason for "Under Progress".', 'error');
         return;
       }
-      record.drcNo = '';
-      record.drcStatus = '';
     }
 
     var btn = $('maintSaveBtn');
@@ -1280,13 +1494,14 @@
           record: record
         });
         if (!res || res.ok === false) throw new Error((res && res.error) || 'Save failed');
-        // If backend assigned a DRC number, trust it
         if (res.drcNo) record.drcNo = res.drcNo;
         await loadAllData();
       } else {
         var targets = [];
         if (state.editingMaintRow) {
-          targets = state.maintenance.filter(function (r) { return Number(r.rowNumber) === state.editingMaintRow; });
+          targets = state.maintenance.filter(function (r) {
+            return Number(r.rowNumber) === state.editingMaintRow && (isDrc ? isDrcRow(r) : isWoEntryRow(r));
+          });
         } else if (!isDrc) {
           targets = state.maintenance.filter(function (r) {
             return isWoEntryRow(r) && norm(r.ac) === norm(record.ac) && norm(r.woNo) === norm(record.woNo);
@@ -1296,21 +1511,24 @@
           targets.forEach(function (existing) {
             existing.ac = record.ac;
             existing.date = record.date;
-            existing.woNo = record.woNo;
+            existing.description = record.description;
+            existing.closingDate = record.closingDate;
             existing.reason = record.reason;
             existing.signedOff = record.signedOff || existing.signedOff;
-            if (record.closingDate) existing.closingDate = record.closingDate;
             if (isDrc) {
-              existing.description = record.description;
+              existing.woNo = '';
+              existing.status = '';
               existing.drcNo = record.drcNo;
               existing.drcStatus = record.drcStatus;
             } else {
-              existing.description = record.description;
+              existing.woNo = record.woNo;
               existing.status = record.status;
             }
           });
         } else {
+          var nextLocalRow = state.maintenance.reduce(function (m, r) { return Math.max(m, Number(r.rowNumber) || 1); }, 1) + 1;
           state.maintenance.unshift({
+            rowNumber: nextLocalRow,
             ac: record.ac, woNo: record.woNo, description: record.description,
             status: record.status, date: record.date, drcNo: record.drcNo,
             drcStatus: record.drcStatus, reason: record.reason,
@@ -1322,7 +1540,7 @@
       state.editingMaintRow = 0;
       state.editingDrcNo = '';
       closeModal('maintModal');
-      toast(isDrc ? 'DRC record saved.' : 'Work order updated.', 'success');
+      toast(isDrc ? 'DRC saved (Work Order details unchanged).' : 'Work Order saved (DRC details unchanged).', 'success');
     } catch (err) {
       console.error(err);
       showFormMsg(msg, 'Could not save: ' + err.message, 'error');
@@ -1410,7 +1628,7 @@
       var found = AIRCRAFT.some(function (a) { return norm(a.reg) === norm(ac); });
       if (found) state.selectedReg = ac.toUpperCase();
     }
-    if (tab && ['overview','material','wo','maintenance','stoppage'].indexOf(tab) !== -1) {
+    if (tab && ['overview','material','wo-details','wo','maintenance','stoppage'].indexOf(tab) !== -1) {
       state.activeTab = tab;
     }
   }

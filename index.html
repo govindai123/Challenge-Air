@@ -79,6 +79,10 @@
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
           <span>Material Information</span>
         </button>
+        <button class="nav-item" data-tab="wo-details">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><line x1="8" y1="11" x2="16" y2="11"/><line x1="8" y1="15" x2="16" y2="15"/></svg>
+          <span>WO Details</span>
+        </button>
         <button class="nav-item admin-only-nav" data-tab="wo">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
           <span>Create Additional WO</span>
@@ -317,6 +321,61 @@
           </div>
           <div class="table-foot" id="matTableFoot">
             <span id="matCount">0 records</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- WO DETAILS TAB (visible to both admin and viewers) -->
+      <section class="tab-panel" id="tab-wo-details">
+        <div class="page-head">
+          <div>
+            <p class="eyebrow">Work order register</p>
+            <h1 class="page-title">WO details</h1>
+            <p class="page-sub">Work orders for <span class="inline-ac" id="woDetailsAcLabel">2TJEU (MSN 35160)</span> from the <span class="mono">WO</span> tab of the Google Sheet.</p>
+          </div>
+          <div class="page-head-actions">
+            <a class="btn btn-ghost" id="woSheetLink" href="#" target="_blank" rel="noopener">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+              Open Google Sheet
+            </a>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">WO details register</h2>
+              <p class="panel-sub">Live rows from the WO tab of the Google Sheet for the selected aircraft. Read-only for all users.</p>
+            </div>
+            <div class="panel-head-right">
+              <label class="search-wrap">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input type="search" id="woDetailsSearch" class="search-input" placeholder="Search WO no., subject, ref..." />
+              </label>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table" id="woDetailsTable">
+              <thead>
+                <tr>
+                  <th>Sl. No.</th>
+                  <th>A/C</th>
+                  <th>Date</th>
+                  <th>Customer Req. No. / Ref.</th>
+                  <th>AIESL WP No.</th>
+                  <th>AIESL WO No.</th>
+                  <th>Subject</th>
+                  <th>Issue Date</th>
+                  <th>Actual Work Start Date</th>
+                </tr>
+              </thead>
+              <tbody id="woDetailsTableBody">
+                <!-- rendered by JS -->
+              </tbody>
+            </table>
+          </div>
+          <div class="table-foot" id="woDetailsTableFoot">
+            <span id="woDetailsCount">0 records</span>
           </div>
         </div>
       </section>
@@ -696,7 +755,7 @@
         <div>
           <p class="eyebrow">Maintenance tab</p>
           <h2 class="modal-title" id="maintModalTitle">Update maintenance record</h2>
-          <p class="modal-sub">Update either a <strong>Work Order</strong> or a <strong>DRC</strong> in a single entry. DRC is counted only when DRC description is entered.</p>
+          <p class="modal-sub">Updates either a <strong>Work Order</strong> or a <strong>DRC</strong> — never both in one entry. A DRC is counted only when DRC description is entered.</p>
         </div>
         <button class="icon-btn" type="button" data-close-modal="maintModal" aria-label="Close">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -704,7 +763,7 @@
       </div>
       <form id="maintForm" class="modal-body form-grid" autocomplete="off">
         <div class="field field-full">
-          <label for="maintEntryType">Update Type *</label>
+          <label for="maintEntryType">Entry Type (WO or DRC) *</label>
           <select id="maintEntryType" required>
             <option value="WO">Work Order (WO)</option>
             <option value="DRC">DRC</option>
@@ -721,7 +780,7 @@
           <label for="maintDate">Date of Issue/Reported *</label>
           <input type="date" id="maintDate" required />
         </div>
-        <div class="field">
+        <div class="field" id="maintWoNoWrap">
           <label for="maintWoNo">WO No. *</label>
           <input type="text" id="maintWoNo" list="maintWoList" required placeholder="Select or type WO number" />
           <datalist id="maintWoList"></datalist>
