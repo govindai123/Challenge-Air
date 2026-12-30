@@ -58,7 +58,7 @@ The dashboard runs in **Demo mode** out of the box (sample data) so you can prev
 2. Make sure these tabs exist: `WO`, `Maintenance`, `Material Information`. (The script creates `Work Stoppage` automatically.)
 3. Go to **Extensions → Apps Script**.
 4. Replace the contents of `Code.gs` with [`apps-script/Code.gs`](apps-script/Code.gs).
-5. Confirm the `User` tab has a **SAP No.** column (and `Role` = `admin` for admins). If the SAP column header does not contain "SAP", set `USER_SAP_COL` to its column number. Confirm the column-map constants match your sheet (`WO_COL`, `MAINT_COL`, `MATERIAL_COL`). Leave `SPREADSHEET_ID = ''` if the script is bound to `Challenge Air.XLSX`; otherwise paste the spreadsheet ID from its URL. `ONE_TIME_PASSWORD` defaults to `8888`.
+5. Confirm the `User` tab has a **SAP No.** column (and `Role` = `admin` for admins). If the SAP column header does not contain "SAP", set `USER_SAP_COL` to its column number. Confirm the column-map constants match your sheet (`WO_COL`, `MAINT_COL`, `MATERIAL_COL`). `SPREADSHEET_ID` is prefilled with the `Challenge Air.XLSX` ID (`1447uALdcC3aiI-DKiDJ9PKLBvjbn1Mnv`) so the script works whether bound or standalone. `ONE_TIME_PASSWORD` defaults to `8888`.
 6. Click **Deploy → Manage deployments → Edit → New version** (or **Deploy → New deployment → Web app**) and set:
    - **Execute as:** `Me`
    - **Who has access:** **`Anyone`** (must be `Anyone` — other options redirect anonymous visitors to a Google sign-in page, which breaks the dashboard API)

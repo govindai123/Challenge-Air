@@ -20,7 +20,7 @@
  * adjust the COLUMN MAP section below.
  */
 
-var SPREADSHEET_ID = ''; // Optional. Leave blank when this script is bound to the sheet.
+var SPREADSHEET_ID = '1447uALdcC3aiI-DKiDJ9PKLBvjbn1Mnv'; // Challenge Air.XLSX (works for bound or standalone scripts).
 var ONE_TIME_PASSWORD = '8888'; // First-login OTP. Admin must change it on first login.
 var USER_SAP_COL = 0; // 0 = auto-detect the "SAP No." column in the User tab by its header.
 var TIMEZONE = Session.getScriptTimeZone() || 'Asia/Kolkata';

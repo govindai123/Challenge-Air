@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=5" />
+  <link rel="stylesheet" href="styles.css?v=6" />
 </head>
 <body>
   <!-- Top bar -->
@@ -934,8 +934,8 @@
         <ol class="setup-steps">
           <li>Open the Google Sheet <span class="mono">Challenge Air.XLSX</span> (on Google Drive).</li>
           <li>Go to <strong>Extensions &rarr; Apps Script</strong> and paste the code from <span class="mono">apps-script/Code.gs</span> (included in this project).</li>
-          <li>Set the <span class="mono">SPREADSHEET_ID</span> (and optionally an <span class="mono">ADMIN_PIN</span>) at the top of the script.</li>
-          <li>Click <strong>Deploy &rarr; New deployment &rarr; Web app</strong>. Execute as <em>Me</em>, access: <em>Anyone</em> (or your org). Copy the Web App URL.</li>
+          <li>Set <span class="mono">SPREADSHEET_ID</span> (and optionally <span class="mono">ONE_TIME_PASSWORD</span>, default <span class="mono">8888</span>) at the top of the script.</li>
+          <li>Click <strong>Deploy &rarr; New deployment &rarr; Web app</strong>. Execute as <em>Me</em>, access: <em>Anyone</em>. Copy the Web App URL.</li>
           <li>Open <span class="mono">config.js</span> in this frontend and set <span class="mono">API_BASE_URL</span> to that URL. Also set <span class="mono">SHEET_URL</span> to the Google Sheet share link.</li>
           <li>Commit/push to GitHub. The dashboard will switch from Demo mode to Live.</li>
         </ol>
@@ -951,7 +951,7 @@
 
   <div class="toast-wrap" id="toastWrap" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="config.js?v=5"></script>
-  <script src="app.js?v=5"></script>
+  <script src="config.js?v=6"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>

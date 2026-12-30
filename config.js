@@ -12,8 +12,7 @@ window.APP_CONFIG = {
   API_BASE_URL: "https://script.google.com/macros/s/AKfycbwhf7dQe1Sot_61yelS8rLP8FQNtCTxTvZZpCiOW82RwrzXj48w2_ULKQIzapFaZJgKWg/exec",
 
   // Share link to the Google Sheet "Challenge Air.XLSX"
-  // Example: "https://docs.google.com/spreadsheets/d/XXXX/edit"
-  SHEET_URL: "",
+  SHEET_URL: "https://docs.google.com/spreadsheets/d/1447uALdcC3aiI-DKiDJ9PKLBvjbn1Mnv/edit",
 
   // Fixed link returned by "Copy shareable link" in the Work Stoppage tab.
   // Paste the exact link you have already shared (Google Sheet Work Stoppage tab or
@@ -40,5 +39,5 @@ window.APP_CONFIG = {
   DEMO_OTP: "8888",
 
   // Polling/refresh (ms). Set to 0 to disable auto-refresh.
-  AUTO_REFRESH_MS: 0
+  AUTO_REFRESH_MS: 30000
 };

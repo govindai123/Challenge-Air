@@ -685,7 +685,9 @@ body.is-admin .admin-only-col { display: table-cell !important; }
   font-size: 9px;
 }
 .wo-sheet-title-row .wo-title-main { font-size: 16px; font-weight: 700; color: #1a1a1a; }
-.wo-sheet-title-row .wo-title-meta { text-align: right; line-height: 1.7; }
+.wo-sheet-title-row .wo-title-meta { text-align: right; line-height: 1.9; min-width: 220px; }
+.wo-title-meta-row { display: flex; justify-content: flex-end; gap: 8px; align-items: baseline; }
+.wo-meta-val { display: inline-block; min-width: 130px; text-align: left; border-bottom: 1px solid #777; padding-left: 4px; min-height: 14px; }
 
 .wo-grid {
   width: 100%;
@@ -730,6 +732,9 @@ body.is-admin .admin-only-col { display: table-cell !important; }
 .wo-instruction-rows th, .wo-instruction-rows td { border: 1px solid #555; padding: 4px 5px; font-size: 10px; vertical-align: top; }
 .wo-instruction-rows th { background: #f3f3f3; }
 .wo-instruction-rows .instr-cell { height: 130px; white-space: pre-wrap; }
+.wo-parts-table th, .wo-parts-table td { font-size: 8px; padding: 3px 3px; }
+.wo-parts-table tbody td { height: 18px; }
+.wo-defect-grid td { vertical-align: top; }
 .wo-footer-note { font-size: 8px; color: #333; margin-top: 6px; line-height: 1.6; }
 .wo-cert-block { border: 1px solid #555; padding: 6px; margin-top: 4px; font-size: 9px; line-height: 1.7; }
 .wo-cert-row { display: flex; justify-content: space-between; gap: 16px; margin-top: 10px; flex-wrap: wrap; }

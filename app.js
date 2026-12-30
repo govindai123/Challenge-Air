@@ -130,8 +130,8 @@
     return res.json();
   }
   async function apiGet(action) {
-    var url = CFG.API_BASE_URL + '?action=' + encodeURIComponent(action);
-    var res = await fetch(url, { method: 'GET' });
+    var url = CFG.API_BASE_URL + '?action=' + encodeURIComponent(action) + '&_ts=' + Date.now();
+    var res = await fetch(url, { method: 'GET', cache: 'no-store' });
     if (!res.ok) throw new Error('Request failed (' + res.status + ')');
     return ensureJson(res);
   }
@@ -160,6 +160,7 @@
     }
     setConnStatus('loading');
     try {
+      // Cache-bust so the browser/proxy always fetches the latest Google Sheet state.
       var data = await apiGet('getAll');
       // Expect { ok:true, wo:[], maintenance:[], material:[], stoppage:[] }
       if (data && data.ok === false) throw new Error(data.error || 'Backend error');
@@ -212,7 +213,14 @@
   function getMaterialFor(reg) {
     return state.material.filter(function (r) {
       if (String(r.ac || '').trim()) return norm(r.ac) === norm(reg);
-      if (String(r.woNo || '').trim()) return woBelongsToAc(r.woNo, reg);
+      if (String(r.woNo || '').trim()) {
+        // If the WO number is known to belong to the other aircraft, hide it.
+        // If it can't be resolved (common when WO/Maintenance tabs don't carry the same ref),
+        // show it so backend/sheet-entered rows are never silently dropped.
+        var other = AIRCRAFT.filter(function (a) { return norm(a.reg) !== norm(reg); })[0];
+        if (other && woBelongsToAc(r.woNo, other.reg) && !woBelongsToAc(r.woNo, reg)) return false;
+        return true;
+      }
       return true; // unassigned material rows apply to both aircraft
     });
   }
@@ -522,8 +530,8 @@
             '<div style="font-size:8px;color:#444;margin-top:2px;">Form No.: AIESL/CAR-145/WO | Issue: 01 | Rev.: 00</div>' +
           '</div>' +
           '<div class="wo-title-meta">' +
-            '<div><span class="wo-label">WP No.:</span> ' + esc(v('woWpNo')) + '</div>' +
-            '<div><span class="wo-label">WO No.:</span> ' + esc(v('woNo')) + '</div>' +
+            '<div class="wo-title-meta-row"><span class="wo-label">WP No.:</span> <span class="wo-meta-val">' + esc(v('woWpNo')) + '</span></div>' +
+            '<div class="wo-title-meta-row"><span class="wo-label">WO No.:</span> <span class="wo-meta-val">' + esc(v('woNo')) + '</span></div>' +
           '</div>' +
         '</div>' +
       '</div>' +
@@ -578,6 +586,48 @@
           '<td></td>' +
           '<td></td>' +
         '</tr></tbody>' +
+      '</table>' +
+
+      '<div class="wo-section-title">PARTS REMOVAL &amp; INSTALLATION RECORD</div>' +
+      '<table class="wo-instruction-rows wo-parts-table">' +
+        '<thead><tr>' +
+          '<th style="width:5%">Item</th>' +
+          '<th style="width:12%">Removed P/N</th>' +
+          '<th style="width:11%">Removed S/N</th>' +
+          '<th style="width:9%">TSN / TSI</th>' +
+          '<th style="width:14%">Condition / Reason</th>' +
+          '<th style="width:12%">Installed P/N</th>' +
+          '<th style="width:11%">Installed S/N</th>' +
+          '<th style="width:14%">Cert / 8130 / Trace</th>' +
+          '<th style="width:12%">By / Date</th>' +
+        '</tr></thead>' +
+        '<tbody>' +
+          [1,2,3,4,5,6].map(function (n) {
+            return '<tr><td style="text-align:center;">' + n + '</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>';
+          }).join('') +
+        '</tbody>' +
+      '</table>' +
+      '<div class="wo-footer-note" style="margin-top:4px;">Ensure all installed parts have valid traceability / airworthiness approval documentation attached (8130-3, EASA Form 1, or equivalent) and the original copy is attached with this work order.</div>' +
+
+      '<div class="wo-section-title">DEFECTS, DEVIATIONS &amp; ADDITIONAL/DEFERRAL WORK DETAILS</div>' +
+      '<table class="wo-grid wo-defect-grid">' +
+        '<colgroup><col style="width:24%"><col style="width:26%"><col style="width:24%"><col style="width:26%"></colgroup>' +
+        '<tr>' +
+          '<td class="wo-label">Additional Work / Defect Description</td>' +
+          '<td class="wo-val" colspan="3" style="height:42px;vertical-align:top;">Describe finding, cause, corrective action and any engineering disposition:</td>' +
+        '</tr>' +
+        '<tr>' +
+          '<td class="wo-label">Total no. of DRC/NRC / Extra Work attached</td><td class="wo-val"></td>' +
+          '<td class="wo-label">Engineering Order No.</td><td class="wo-val"></td>' +
+        '</tr>' +
+        '<tr>' +
+          '<td class="wo-label">Deviation / Concession</td><td class="wo-val"></td>' +
+          '<td class="wo-label">Customer Approval</td><td class="wo-val"></td>' +
+        '</tr>' +
+        '<tr>' +
+          '<td class="wo-label">Occurrence Report</td><td class="wo-val">☐ Not required &nbsp; ☐ Filed - Ref: ____________</td>' +
+          '<td class="wo-label">Regulator Notified</td><td class="wo-val">☐ DGCA India &nbsp; ☐ EASA &nbsp; ☐ FAA &nbsp; ☐ Other: ______ &nbsp; ☐ N/A</td>' +
+        '</tr>' +
       '</table>' +
 
       '<div class="wo-cert-block">' +
