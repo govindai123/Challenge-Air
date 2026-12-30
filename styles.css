@@ -309,89 +309,97 @@ body.is-admin .admin-only-col { display: table-cell !important; }
 .tab-panel { display: none; flex-direction: column; gap: 22px; }
 .tab-panel.active { display: flex; }
 
-/* ============ Colourful tab backgrounds (soft pastel, high readability) ============ */
-.tab-panel {
-  padding: 24px 24px 26px;
-  border-radius: 20px;
-  border: 1px solid var(--line);
-  min-height: calc(100vh - 120px);
-  box-shadow: 0 2px 6px rgba(22, 38, 63, 0.03);
-}
+/* ============ Colourful tabs (always-coloured buttons + colourful screen) ============ */
+.tab-panel { min-height: calc(100vh - 190px); }
 
-/* Overview - Sky Blue */
-#tab-overview {
-  background: linear-gradient(135deg, #eaf2ff 0%, #f3f8ff 50%, #ecf4ff 100%);
-  border-color: #cfe1fb;
-}
-#tab-overview .page-head .eyebrow { color: #2b6cb0; }
+/* 1) Sidebar tab buttons ALWAYS have their own colour (not only when clicked) */
+/* Overview - Blue */
+.nav-item[data-tab="overview"] { background: #dcebff; color: #1d4f91; border-color: #bfd8ff; }
+.nav-item[data-tab="overview"]:hover { background: #cfe4ff; color: #1d4f91; border-color: #a9ccf8; }
 .nav-item.active[data-tab="overview"] {
-  background: #e5f0ff; color: #1e4f8a; border-color: #c8ddfb;
-  box-shadow: inset 3px 0 0 #3b82d6;
+  background: #2b6fd4; color: #ffffff; border-color: #2b6fd4; font-weight: 600;
+  box-shadow: 0 4px 10px rgba(43, 111, 212, 0.24);
 }
-.nav-item[data-tab="overview"]:hover { background: #f0f6ff; color: #1e4f8a; }
 
-/* Material Information - Teal / Mint */
-#tab-material {
-  background: linear-gradient(135deg, #e6f5f3 0%, #f2fbfa 50%, #ebf8f3 100%);
-  border-color: #bfe8e3;
-}
-#tab-material .page-head .eyebrow { color: #0f766e; }
+/* Material Information - Teal */
+.nav-item[data-tab="material"] { background: #d2f4ef; color: #0f6660; border-color: #a7e6de; }
+.nav-item[data-tab="material"]:hover { background: #c2efe8; color: #0f6660; border-color: #8fdad0; }
 .nav-item.active[data-tab="material"] {
-  background: #dff5f2; color: #0f6662; border-color: #bce7e2;
-  box-shadow: inset 3px 0 0 #14a39a;
+  background: #0d736b; color: #ffffff; border-color: #0d736b; font-weight: 600;
+  box-shadow: 0 4px 10px rgba(13, 115, 107, 0.22);
 }
-.nav-item[data-tab="material"]:hover { background: #eefaf8; color: #0f6662; }
 
-/* WO Details - Soft Violet */
-#tab-wo-details {
-  background: linear-gradient(135deg, #f2eeff 0%, #f8f6ff 50%, #f3efff 100%);
-  border-color: #ddd4fc;
-}
-#tab-wo-details .page-head .eyebrow { color: #6447c2; }
+/* WO Details - Violet */
+.nav-item[data-tab="wo-details"] { background: #e8dfff; color: #5335ad; border-color: #d1bfff; }
+.nav-item[data-tab="wo-details"]:hover { background: #dfd2ff; color: #5335ad; border-color: #bfa8ff; }
 .nav-item.active[data-tab="wo-details"] {
-  background: #ece7ff; color: #5335ad; border-color: #dbd1fb;
-  box-shadow: inset 3px 0 0 #7c5ce0;
+  background: #704ed6; color: #ffffff; border-color: #704ed6; font-weight: 600;
+  box-shadow: 0 4px 10px rgba(112, 78, 214, 0.24);
 }
-.nav-item[data-tab="wo-details"]:hover { background: #f5f2ff; color: #5335ad; }
 
-/* Create Additional WO - Warm Amber (admin only) */
-#tab-wo {
-  background: linear-gradient(135deg, #fff1da 0%, #fffbf2 50%, #fff3e4 100%);
-  border-color: #f5dcb5;
-}
-#tab-wo .page-head .eyebrow { color: #8f5208; }
+/* Create Additional WO - Amber (admin only) */
+.nav-item[data-tab="wo"] { background: #ffeac2; color: #8a5200; border-color: #f8d383; }
+.nav-item[data-tab="wo"]:hover { background: #ffe3ad; color: #8a5200; border-color: #f5c465; }
 .nav-item.active[data-tab="wo"] {
-  background: #fff0d9; color: #92540a; border-color: #f4d6a7;
-  box-shadow: inset 3px 0 0 #e29a28;
+  background: #f0a92e; color: #3d2400; border-color: #e09516; font-weight: 600;
+  box-shadow: 0 4px 10px rgba(240, 169, 46, 0.28);
 }
-.nav-item[data-tab="wo"]:hover { background: #fff8ec; color: #92540a; }
 
-/* Maintenance Records - Fresh Green */
-#tab-maintenance {
-  background: linear-gradient(135deg, #eaf7ee 0%, #f6fcf8 50%, #eefaf1 100%);
-  border-color: #c8ecd3;
-}
-#tab-maintenance .page-head .eyebrow { color: #1f7a4c; }
+/* Maintenance Records - Green */
+.nav-item[data-tab="maintenance"] { background: #d9f5e2; color: #1c6b40; border-color: #b0e8c2; }
+.nav-item[data-tab="maintenance"]:hover { background: #c8f0d5; color: #1c6b40; border-color: #95ddb0; }
 .nav-item.active[data-tab="maintenance"] {
-  background: #e3f6ea; color: #1a6840; border-color: #c4ebd0;
-  box-shadow: inset 3px 0 0 #2f9e62;
+  background: #1d7443; color: #ffffff; border-color: #1d7443; font-weight: 600;
+  box-shadow: 0 4px 10px rgba(29, 116, 67, 0.22);
 }
-.nav-item[data-tab="maintenance"]:hover { background: #f0faf3; color: #1a6840; }
 
-/* Work Stoppage - Soft Rose / Coral */
-#tab-stoppage {
-  background: linear-gradient(135deg, #ffeff1 0%, #fff8f9 50%, #fff1ee 100%);
-  border-color: #f6cfd7;
-}
-#tab-stoppage .page-head .eyebrow { color: #b2384b; }
+/* Work Stoppage - Rose / Coral */
+.nav-item[data-tab="stoppage"] { background: #ffdee4; color: #a82e42; border-color: #ffbcc8; }
+.nav-item[data-tab="stoppage"]:hover { background: #ffd0d9; color: #a82e42; border-color: #ffa3b3; }
 .nav-item.active[data-tab="stoppage"] {
-  background: #fce9ed; color: #a53549; border-color: #f6cbd4;
-  box-shadow: inset 3px 0 0 #e06377;
+  background: #cc3e55; color: #ffffff; border-color: #cc3e55; font-weight: 600;
+  box-shadow: 0 4px 10px rgba(204, 62, 85, 0.22);
 }
-.nav-item[data-tab="stoppage"]:hover { background: #fef3f5; color: #a53549; }
 
-@media (max-width: 700px) {
-  .tab-panel { padding: 16px 14px 18px; border-radius: 16px; min-height: calc(100vh - 110px); }
+/* 2) Headings sitting directly on the colourful background */
+#tab-overview .page-head .eyebrow { color: #2563a8; }
+#tab-material .page-head .eyebrow { color: #0d6b63; }
+#tab-wo-details .page-head .eyebrow { color: #5b3ec4; }
+#tab-wo .page-head .eyebrow { color: #8f5208; }
+#tab-maintenance .page-head .eyebrow { color: #19693f; }
+#tab-stoppage .page-head .eyebrow { color: #b2384b; }
+.tab-panel .page-sub { color: #3a4b60; }
+
+/* 3) Full main screen background colour per active tab (modern browsers) */
+@supports selector(body:has(a)) {
+  .main { transition: background-color 240ms ease; }
+  body:has(#tab-overview.active) .main { background: linear-gradient(135deg, #d4e6ff 0%, #e6f1ff 50%, #d8f0ff 100%); }
+  body:has(#tab-material.active) .main { background: linear-gradient(135deg, #c6f1eb 0%, #dff8f4 50%, #d3f5ea 100%); }
+  body:has(#tab-wo-details.active) .main { background: linear-gradient(135deg, #e2d8ff 0%, #efeaff 50%, #e6dfff 100%); }
+  body:has(#tab-wo.active) .main { background: linear-gradient(135deg, #ffe1b3 0%, #fff1d6 50%, #ffe4c4 100%); }
+  body:has(#tab-maintenance.active) .main { background: linear-gradient(135deg, #ccf2da 0%, #e4f9eb 50%, #d4f5e3 100%); }
+  body:has(#tab-stoppage.active) .main { background: linear-gradient(135deg, #ffd9e0 0%, #ffecef 50%, #ffdfdb 100%); }
+  body:has(.tab-panel.active) .app-footer { color: #46586e; border-top-color: rgba(22, 38, 63, 0.12); }
+}
+
+/* 4) Fallback for browsers without :has() - full-height colourful panel canvas */
+@supports not selector(body:has(a)) {
+  .tab-panel {
+    padding: 24px;
+    border-radius: 18px;
+    border: 1px solid var(--line);
+    min-height: calc(100vh - 120px);
+    box-shadow: 0 2px 6px rgba(22, 38, 63, 0.03);
+  }
+  #tab-overview { background: linear-gradient(135deg, #d4e6ff 0%, #e6f1ff 50%, #d8f0ff 100%); border-color: #bfd8ff; }
+  #tab-material { background: linear-gradient(135deg, #c6f1eb 0%, #dff8f4 50%, #d3f5ea 100%); border-color: #a7e6de; }
+  #tab-wo-details { background: linear-gradient(135deg, #e2d8ff 0%, #efeaff 50%, #e6dfff 100%); border-color: #d1bfff; }
+  #tab-wo { background: linear-gradient(135deg, #ffe1b3 0%, #fff1d6 50%, #ffe4c4 100%); border-color: #f8d383; }
+  #tab-maintenance { background: linear-gradient(135deg, #ccf2da 0%, #e4f9eb 50%, #d4f5e3 100%); border-color: #b0e8c2; }
+  #tab-stoppage { background: linear-gradient(135deg, #ffd9e0 0%, #ffecef 50%, #ffdfdb 100%); border-color: #ffbcc8; }
+  @media (max-width: 700px) {
+    .tab-panel { padding: 16px 14px; border-radius: 14px; min-height: calc(100vh - 110px); }
+  }
 }
 
 /* Page head */
@@ -1005,7 +1013,7 @@ body.is-admin .admin-only-col { display: table-cell !important; }
   .topbar, .sidebar, .mobile-nav-toggle, .app-footer, .toast-wrap,
   .page-head-actions, .modal, .btn, .search-wrap, .sidebar-foot, .no-print { display: none !important; }
   .app-shell { display: block !important; min-height: auto; }
-  .main { padding: 0 !important; }
+  .main { padding: 0 !important; background: none !important; background-image: none !important; }
   .tab-panel {
     display: none !important;
     background: none !important;
