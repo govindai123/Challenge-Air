@@ -142,8 +142,8 @@
             </div>
             <div class="kpi-body">
               <p class="kpi-label">WO Closed</p>
-              <p class="kpi-value" id="kpiWoClosed">—</p>
-              <p class="kpi-note">Maintenance tab, status = Closed</p>
+              <p class="kpi-value" id="kpiWoClosed">-</p>
+              <p class="kpi-note">Maintenance tab, WO entry status = Closed</p>
             </div>
           </article>
 
@@ -153,8 +153,8 @@
             </div>
             <div class="kpi-body">
               <p class="kpi-label">DRC Open</p>
-              <p class="kpi-value" id="kpiDrcOpen">—</p>
-              <p class="kpi-note">Maintenance tab, DRC status = Open</p>
+              <p class="kpi-value" id="kpiDrcOpen">-</p>
+              <p class="kpi-note">Maintenance tab, DRC Open with DRC description</p>
             </div>
           </article>
 
@@ -164,8 +164,8 @@
             </div>
             <div class="kpi-body">
               <p class="kpi-label">DRC Closed</p>
-              <p class="kpi-value" id="kpiDrcClosed">—</p>
-              <p class="kpi-note">Maintenance tab, DRC status = Closed</p>
+              <p class="kpi-value" id="kpiDrcClosed">-</p>
+              <p class="kpi-note">Maintenance tab, DRC Closed with DRC description</p>
             </div>
           </article>
 
@@ -460,17 +460,9 @@
               Open Google Sheet
             </a>
             <button class="btn btn-ghost" id="btnMaintEmbed" type="button">Show sheet view</button>
-            <button class="btn btn-ghost admin-only" id="btnUpdateWoStatus" type="button">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-              Update WO Status
-            </button>
-            <button class="btn btn-ghost admin-only" id="btnAddDrc" type="button">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
-              Enter DRC Record
-            </button>
             <button class="btn btn-primary admin-only" id="btnAddMaint" type="button">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-              Add maintenance record
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+              Update WO / DRC
             </button>
           </div>
         </div>
@@ -703,14 +695,21 @@
       <div class="modal-head">
         <div>
           <p class="eyebrow">Maintenance tab</p>
-          <h2 class="modal-title" id="maintModalTitle">Add maintenance record</h2>
-          <p class="modal-sub">Save a WO/DRC record to the Maintenance tab. A DRC number is generated per aircraft when a DRC status is entered.</p>
+          <h2 class="modal-title" id="maintModalTitle">Update maintenance record</h2>
+          <p class="modal-sub">Update either a <strong>Work Order</strong> or a <strong>DRC</strong> in a single entry. DRC is counted only when DRC description is entered.</p>
         </div>
         <button class="icon-btn" type="button" data-close-modal="maintModal" aria-label="Close">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
       <form id="maintForm" class="modal-body form-grid" autocomplete="off">
+        <div class="field field-full">
+          <label for="maintEntryType">Update Type *</label>
+          <select id="maintEntryType" required>
+            <option value="WO">Work Order (WO)</option>
+            <option value="DRC">DRC</option>
+          </select>
+        </div>
         <div class="field">
           <label for="maintAc">A/C Reg. *</label>
           <select id="maintAc" required>
@@ -724,13 +723,19 @@
         </div>
         <div class="field">
           <label for="maintWoNo">WO No. *</label>
-          <input type="text" id="maintWoNo" required placeholder="WO number" />
-        </div>
-        <div class="field field-full">
-          <label for="maintDesc">Description</label>
-          <input type="text" id="maintDesc" placeholder="Description" />
+          <input type="text" id="maintWoNo" list="maintWoList" required placeholder="Select or type WO number" />
+          <datalist id="maintWoList"></datalist>
         </div>
         <div class="field">
+          <label for="maintClosingDate">Closing Date</label>
+          <input type="date" id="maintClosingDate" />
+        </div>
+        <div class="field field-full" id="maintDescWrap">
+          <label for="maintDesc" id="maintDescLabel">Description</label>
+          <input type="text" id="maintDesc" placeholder="Description" />
+        </div>
+
+        <div class="field" id="maintWoStatusWrap">
           <label for="maintWoStatus">WO Status *</label>
           <select id="maintWoStatus" required>
             <option value="Open">Open</option>
@@ -738,161 +743,30 @@
             <option value="Closed">Closed</option>
           </select>
         </div>
-        <div class="field">
-          <label for="maintClosingDate">Closing Date</label>
-          <input type="date" id="maintClosingDate" />
-        </div>
-        <div class="field">
-          <label for="maintDrcStatus">DRC Status</label>
+
+        <div class="field" id="maintDrcStatusWrap" style="display:none;">
+          <label for="maintDrcStatus">DRC Status *</label>
           <select id="maintDrcStatus">
-            <option value="">No DRC / Select</option>
+            <option value="">Select DRC status</option>
             <option value="Open">Open</option>
             <option value="Under Progress">Under Progress</option>
             <option value="Closed">Closed</option>
           </select>
         </div>
-        <div class="field">
+        <div class="field" id="maintDrcNoWrap" style="display:none;">
           <label for="maintDrcNo">DRC No. (auto)</label>
           <input type="text" id="maintDrcNo" placeholder="Generated on save (e.g. 2TJEU/001)" readonly class="input-readonly" />
         </div>
+
         <div class="field field-full" id="maintReasonWrap" style="display:none;">
           <label for="maintReason">Reason for Under Progress *</label>
           <textarea id="maintReason" rows="3" placeholder="Enter reason why WO/DRC is under progress"></textarea>
         </div>
-        <p class="field-full muted-note" style="margin-top:-4px;">The signed-off user will be recorded as the admin user ID when saved.</p>
+        <p class="field-full muted-note" style="margin-top:-4px;" id="maintModeNote">Select WO or DRC. Only one type can be updated per entry.</p>
         <div class="form-message field-full" id="maintFormMsg" aria-live="polite"></div>
         <div class="modal-foot field-full">
           <button type="button" class="btn btn-ghost" data-close-modal="maintModal">Cancel</button>
           <button type="submit" class="btn btn-primary" id="maintSaveBtn">Save to Google Sheet</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- UPDATE WO STATUS MODAL (ADMIN ONLY) -->
-  <div class="modal" id="woStatusModal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="woStatusModalTitle">
-    <div class="modal-backdrop" data-close-modal="woStatusModal"></div>
-    <div class="modal-panel">
-      <div class="modal-head">
-        <div>
-          <p class="eyebrow">Maintenance control · Admin</p>
-          <h2 class="modal-title" id="woStatusModalTitle">Update WO Status</h2>
-          <p class="modal-sub">Updates the WO status in the <span class="mono">Maintenance</span> tab (column D) for the selected A/C and WO No.</p>
-        </div>
-        <button class="icon-btn" type="button" data-close-modal="woStatusModal" aria-label="Close">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-        </button>
-      </div>
-      <form id="woStatusForm" class="modal-body form-grid" autocomplete="off">
-        <div class="field">
-          <label for="wsAc">A/C Reg. *</label>
-          <select id="wsAc" required></select>
-        </div>
-        <div class="field">
-          <label for="wsWoNo">WO No. *</label>
-          <input type="text" id="wsWoNo" list="wsWoList" required placeholder="Select or type WO number" />
-          <datalist id="wsWoList"></datalist>
-        </div>
-        <div class="field">
-          <label for="wsStatus">WO Status *</label>
-          <select id="wsStatus" required>
-            <option value="Open">Open</option>
-            <option value="Under Progress">Under Progress</option>
-            <option value="Closed">Closed</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="wsDate">Date of Issue/Reported</label>
-          <input type="date" id="wsDate" />
-        </div>
-        <div class="field">
-          <label for="wsClosingDate">Closing Date</label>
-          <input type="date" id="wsClosingDate" />
-        </div>
-        <div class="field field-full">
-          <label for="wsDesc">Description</label>
-          <input type="text" id="wsDesc" placeholder="Description" />
-        </div>
-        <div class="field field-full" id="wsReasonWrap" style="display:none;">
-          <label for="wsReason">Reason for Under Progress *</label>
-          <textarea id="wsReason" rows="3" placeholder="Enter reason why WO is under progress"></textarea>
-        </div>
-        <div class="form-message field-full" id="wsFormMsg" aria-live="polite"></div>
-        <div class="modal-foot field-full">
-          <button type="button" class="btn btn-ghost" data-close-modal="woStatusModal">Cancel</button>
-          <button type="submit" class="btn btn-primary" id="wsSaveBtn">Update WO Status</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- DRC RECORDS MODAL (ADMIN ONLY) -->
-  <div class="modal" id="drcModal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="drcModalTitle">
-    <div class="modal-backdrop" data-close-modal="drcModal"></div>
-    <div class="modal-panel">
-      <div class="modal-head">
-        <div>
-          <p class="eyebrow">DRC control · Admin</p>
-          <h2 class="modal-title" id="drcModalTitle">Enter DRC Record</h2>
-          <p class="modal-sub">Enter a new DRC or update an existing DRC record in the <span class="mono">Maintenance</span> tab. DRC numbers auto-generate per aircraft when left blank.</p>
-        </div>
-        <button class="icon-btn" type="button" data-close-modal="drcModal" aria-label="Close">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-        </button>
-      </div>
-      <form id="drcForm" class="modal-body form-grid" autocomplete="off">
-        <div class="field">
-          <label for="drcAc">A/C Reg. *</label>
-          <select id="drcAc" required></select>
-        </div>
-        <div class="field">
-          <label for="drcWoNo">WO No. *</label>
-          <input type="text" id="drcWoNo" list="drcWoList" required placeholder="Select or type WO number" />
-          <datalist id="drcWoList"></datalist>
-        </div>
-        <div class="field">
-          <label for="drcWoStatus">WO Status</label>
-          <select id="drcWoStatus">
-            <option value="">Keep existing / Open</option>
-            <option value="Open">Open</option>
-            <option value="Under Progress">Under Progress</option>
-            <option value="Closed">Closed</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="drcStatusInput">DRC Status *</label>
-          <select id="drcStatusInput" required>
-            <option value="">Select status</option>
-            <option value="Open">Open</option>
-            <option value="Under Progress">Under Progress</option>
-            <option value="Closed">Closed</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="drcNoInput">DRC No.</label>
-          <input type="text" id="drcNoInput" placeholder="Auto-generated (e.g. 2TJEU/001)" />
-        </div>
-        <div class="field">
-          <label for="drcDate">Date of Issue/Reported</label>
-          <input type="date" id="drcDate" />
-        </div>
-        <div class="field">
-          <label for="drcClosingDate">Closing Date</label>
-          <input type="date" id="drcClosingDate" />
-        </div>
-        <div class="field field-full">
-          <label for="drcDesc">Description</label>
-          <input type="text" id="drcDesc" placeholder="Description" />
-        </div>
-        <div class="field field-full" id="drcReasonWrap" style="display:none;">
-          <label for="drcReason">Reason for Under Progress *</label>
-          <textarea id="drcReason" rows="3" placeholder="Enter reason why WO/DRC is under progress"></textarea>
-        </div>
-        <p class="field-full muted-note" style="margin-top:-4px;">The signed-off user will be recorded as your SAP no. when saved.</p>
-        <div class="form-message field-full" id="drcFormMsg" aria-live="polite"></div>
-        <div class="modal-foot field-full">
-          <button type="button" class="btn btn-ghost" data-close-modal="drcModal">Cancel</button>
-          <button type="submit" class="btn btn-primary" id="drcSaveBtn">Save DRC Record</button>
         </div>
       </form>
     </div>

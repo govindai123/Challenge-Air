@@ -198,10 +198,11 @@ function doPost(e) {
       return jsonOut({ ok: true });
     }
 
-    if (action === 'addMaintenance') {
+    if (action === 'addMaintenance' || action === 'updateMaintenance') {
       var recM = body.record || {};
-      var drcNo = addMaintenanceRow_(recM, userId);
-      return jsonOut({ ok: true, drcNo: drcNo });
+      if (action === 'updateMaintenance' && !recM.rowNumber) recM.rowNumber = body.rowNumber || 0;
+      var resM = saveMaintenanceEntry_(recM, userId);
+      return jsonOut({ ok: true, drcNo: resM.drcNo, rowNumber: resM.rowNumber, updated: resM.updated, created: resM.created });
     }
 
     // Update WO status (Maintenance column D) for a given A/C + WO No.
@@ -557,23 +558,29 @@ function addMaintenanceRow_(rec, userId) {
   var sh = sheet_(TAB_MAINT);
   upgradeMaintenanceHeaders_();
 
-  // Generate DRC number server-side to avoid collisions.
-  var drcNo = String(rec.drcNo || '').trim();
-  var drcStatus = String(rec.drcStatus || '').trim();
-  if (drcStatus && !drcNo) {
-    drcNo = nextDrcNo_(String(rec.ac || '').trim());
-  }
-  if (!drcStatus) {
-    drcNo = ''; // no DRC status => no DRC number
+  var type = String(rec.entryType || '').toUpperCase();
+  var isDrc = type === 'DRC' || (!type && !!(str_(rec.drcStatus) || str_(rec.drcNo)));
+  var description = str_(rec.description || '');
+  var drcNo = '';
+  var drcStatus = '';
+  var woStatus = '';
+
+  if (isDrc) {
+    if (!description) throw new Error('DRC Description is required. A DRC without description is not counted.');
+    drcStatus = str_(rec.drcStatus || '');
+    if (!drcStatus) throw new Error('DRC Status is required for a DRC entry.');
+    drcNo = str_(rec.drcNo || '') || nextDrcNo_(str_(rec.ac || ''));
+  } else {
+    woStatus = str_(rec.status || '');
   }
 
   var row = [];
   row[MAINT_COL.AC - 1] = rec.ac || '';
   row[MAINT_COL.WO_NO - 1] = rec.woNo || '';
-  row[MAINT_COL.DESCRIPTION - 1] = rec.description || '';
-  row[MAINT_COL.STATUS - 1] = rec.status || '';
+  row[MAINT_COL.DESCRIPTION - 1] = description;
+  row[MAINT_COL.STATUS - 1] = woStatus; // never set WO status on a DRC row
   row[MAINT_COL.DATE - 1] = rec.date || '';
-  row[MAINT_COL.DRC_NO - 1] = drcNo;
+  row[MAINT_COL.DRC_NO - 1] = drcNo;     // never set DRC fields on a WO row
   row[MAINT_COL.DRC_STATUS - 1] = drcStatus;
   row[MAINT_COL.REASON - 1] = rec.reason || '';
   row[MAINT_COL.CLOSING_DATE - 1] = rec.closingDate || '';
@@ -599,6 +606,104 @@ function setMaintCells_(sh, rowNum, fields) {
   });
 }
 
+function maintRowHasDrc_(rowVals) {
+  return !!(str_(val_(rowVals, MAINT_COL.DRC_NO)) || str_(val_(rowVals, MAINT_COL.DRC_STATUS)));
+}
+
+/**
+ * Single maintenance window entry: updates EITHER a Work Order OR a DRC, never both.
+ * - WO entry: writes WO status/description/dates/reason only (never touches DRC columns).
+ * - DRC entry: writes DRC status/description/dates/reason only (never touches WO Status col D).
+ *   DRC description is mandatory; a DRC without description is never saved/counted as a DRC.
+ */
+function saveMaintenanceEntry_(rec, sap) {
+  upgradeMaintenanceHeaders_();
+  var sh = sheet_(TAB_MAINT);
+  var type = String(rec.entryType || '').toUpperCase() === 'DRC' ? 'DRC' : 'WO';
+  var ac = str_(rec.ac || '');
+  var woNo = str_(rec.woNo || '');
+  var description = str_(rec.description || '');
+  var reason = str_(rec.reason || '');
+  var date = str_(rec.date || '');
+  var closingDate = str_(rec.closingDate || '');
+  var rowNumber = Number(rec.rowNumber || 0);
+
+  if (!ac || !woNo || !date) throw new Error('A/C, WO No. and Date of Issue/Reported are required.');
+
+  var all = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, MAINT_HEADERS.length).getValues() : [];
+
+  if (type === 'DRC') {
+    var drcStatus = str_(rec.drcStatus || '');
+    if (!drcStatus) throw new Error('DRC Status is required for a DRC entry.');
+    if (!description) throw new Error('DRC Description is required. Without it, the entry is not counted as a DRC.');
+    if (norm_(drcStatus) === 'under progress' && !reason) throw new Error('Please enter a reason for "Under Progress".');
+
+    var targetD = 0;
+    if (rowNumber >= 2 && rowNumber <= sh.getLastRow() && maintRowHasDrc_(sh.getRange(rowNumber, 1, 1, MAINT_HEADERS.length).getValues()[0])) {
+      targetD = rowNumber;
+    } else {
+      var reqDrcNo = str_(rec.drcNo || '');
+      if (reqDrcNo) {
+        for (var d = 0; d < all.length; d++) {
+          if (maintRowHasDrc_(all[d]) && norm_(val_(all[d], MAINT_COL.DRC_NO)) === norm_(reqDrcNo)) {
+            targetD = d + 2;
+            break;
+          }
+        }
+      }
+    }
+
+    if (targetD) {
+      var fieldsD = {
+        ac: ac, woNo: woNo, drcNo: str_(sh.getRange(targetD, MAINT_COL.DRC_NO).getValue()) || nextDrcNo_(ac),
+        drcStatus: drcStatus, description: description, reason: reason, signedOff: sap
+      };
+      if (date) fieldsD.date = date;
+      if (closingDate) fieldsD.closingDate = closingDate;
+      setMaintCells_(sh, targetD, fieldsD);
+      return { drcNo: fieldsD.drcNo, rowNumber: targetD, updated: 1, created: false };
+    }
+
+    // New standalone DRC row: WO status (col D) intentionally left blank.
+    addMaintenanceRow_({
+      entryType: 'DRC', ac: ac, woNo: woNo, status: '', date: date,
+      drcNo: '', drcStatus: drcStatus, reason: reason,
+      description: description, closingDate: closingDate
+    }, sap);
+    var newRowNum = sh.getLastRow();
+    return { drcNo: str_(sh.getRange(newRowNum, MAINT_COL.DRC_NO).getValue()), rowNumber: newRowNum, updated: 0, created: true };
+  }
+
+  // ---- WO entry ----
+  var woStatus = str_(rec.status || rec.woStatus || '');
+  if (!woStatus) throw new Error('WO Status is required for a work order entry.');
+  if (norm_(woStatus) === 'under progress' && !reason) throw new Error('Please enter a reason for "Under Progress".');
+
+  var updatedW = 0;
+  var lastRowW = 0;
+  for (var w = 0; w < all.length; w++) {
+    var rNum = w + 2;
+    if (maintRowHasDrc_(all[w])) continue; // never update a DRC row from a WO entry
+    var sameWo = norm_(val_(all[w], MAINT_COL.AC)) === norm_(ac) && norm_(val_(all[w], MAINT_COL.WO_NO)) === norm_(woNo);
+    var isExplicit = rowNumber >= 2 && rNum === rowNumber;
+    if (!sameWo && !isExplicit) continue;
+    var fW = { status: woStatus, date: date, description: description, reason: reason, signedOff: sap };
+    if (closingDate) fW.closingDate = closingDate;
+    setMaintCells_(sh, rNum, fW);
+    updatedW++;
+    lastRowW = rNum;
+  }
+
+  if (updatedW) return { drcNo: '', rowNumber: lastRowW, updated: updatedW, created: false };
+
+  addMaintenanceRow_({
+    entryType: 'WO', ac: ac, woNo: woNo, status: woStatus, date: date,
+    description: description, closingDate: closingDate, reason: reason,
+    drcNo: '', drcStatus: ''
+  }, sap);
+  return { drcNo: '', rowNumber: sh.getLastRow(), updated: 0, created: true };
+}
+
 /** Admin: update WO Status (Maintenance column D) for every row of an A/C + WO No. */
 function updateWoStatus_(body, sap) {
   upgradeMaintenanceHeaders_();
@@ -615,6 +720,7 @@ function updateWoStatus_(body, sap) {
   var rows = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, MAINT_HEADERS.length).getValues() : [];
   var updated = 0;
   for (var i = 0; i < rows.length; i++) {
+    if (maintRowHasDrc_(rows[i])) continue; // WO status updates never modify DRC rows
     if (norm_(val_(rows[i], MAINT_COL.AC)) === norm_(ac) &&
         norm_(val_(rows[i], MAINT_COL.WO_NO)) === norm_(woNo)) {
       var rowNum = i + 2;
@@ -629,7 +735,7 @@ function updateWoStatus_(body, sap) {
   }
   if (!updated) {
     // Start tracking this WO in the Maintenance tab.
-    addMaintenanceRow_({ ac: ac, woNo: woNo, status: status, date: date || isoNow_(), description: description, closingDate: closingDate, reason: reason }, sap);
+    addMaintenanceRow_({ entryType: 'WO', ac: ac, woNo: woNo, status: status, date: date || isoNow_(), description: description, closingDate: closingDate, reason: reason }, sap);
     return 1;
   }
   return updated;
@@ -637,67 +743,18 @@ function updateWoStatus_(body, sap) {
 
 /** Admin: enter a new DRC record or update an existing DRC / maintenance row. */
 function saveDrc_(body, sap) {
-  upgradeMaintenanceHeaders_();
-  var sh = sheet_(TAB_MAINT);
-  var ac = str_(body.ac || '');
-  var woNo = str_(body.woNo || '');
-  var drcStatus = str_(body.drcStatus || '');
-  var woStatus = str_(body.woStatus || '');
-  var reason = str_(body.reason || '');
-  var date = str_(body.date || '');
-  var description = str_(body.description || '');
-  var closingDate = str_(body.closingDate || '');
-  var drcNo = str_(body.drcNo || '');
-  var rowNumber = Number(body.rowNumber || 0);
-  if (!ac || !woNo || !drcStatus) throw new Error('A/C, WO No. and DRC Status are required.');
-  if (norm_(woStatus) === 'under progress' || norm_(drcStatus) === 'under progress') {
-    if (!reason) throw new Error('Please enter a reason for "Under Progress".');
-  }
-
-  var target = 0;
-  if (rowNumber >= 2 && rowNumber <= sh.getLastRow()) {
-    target = rowNumber;
-  } else if (drcNo) {
-    var rows = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, MAINT_HEADERS.length).getValues() : [];
-    for (var i = 0; i < rows.length; i++) {
-      if (norm_(val_(rows[i], MAINT_COL.DRC_NO)) === norm_(drcNo)) { target = i + 2; break; }
-    }
-  }
-
-  if (target) {
-    var curAc = str_(sh.getRange(target, MAINT_COL.AC).getValue());
-    if (!drcNo) drcNo = str_(sh.getRange(target, MAINT_COL.DRC_NO).getValue());
-    if (!drcNo) drcNo = nextDrcNo_(ac || curAc);
-    var fields = { ac: ac || curAc, woNo: woNo, drcNo: drcNo, drcStatus: drcStatus, signedOff: sap };
-    if (woStatus) fields.status = woStatus;
-    if (date) fields.date = date;
-    if (description) fields.description = description;
-    if (closingDate) fields.closingDate = closingDate;
-    if (reason || norm_(woStatus) === 'under progress' || norm_(drcStatus) === 'under progress') fields.reason = reason;
-    setMaintCells_(sh, target, fields);
-    return { drcNo: drcNo, rowNumber: target, created: false };
-  }
-
-  // New DRC record: inherit current WO status when available.
-  if (!woStatus) {
-    var all = safeDataRows_(TAB_MAINT);
-    for (var j = 0; j < all.length; j++) {
-      if (norm_(val_(all[j], MAINT_COL.AC)) === norm_(ac) &&
-          norm_(val_(all[j], MAINT_COL.WO_NO)) === norm_(woNo) &&
-          str_(val_(all[j], MAINT_COL.STATUS))) {
-        woStatus = str_(val_(all[j], MAINT_COL.STATUS));
-        break;
-      }
-    }
-  }
-  if (!woStatus) woStatus = 'Open';
-  if (!drcNo) drcNo = nextDrcNo_(ac);
-  addMaintenanceRow_({
-    ac: ac, woNo: woNo, status: woStatus, date: date || isoNow_(),
-    drcNo: drcNo, drcStatus: drcStatus, reason: reason,
-    description: description, closingDate: closingDate
+  return saveMaintenanceEntry_({
+    entryType: 'DRC',
+    rowNumber: Number(body.rowNumber || 0),
+    ac: body.ac || '',
+    woNo: body.woNo || '',
+    drcNo: body.drcNo || '',
+    drcStatus: body.drcStatus || '',
+    description: body.description || '',
+    date: body.date || isoNow_(),
+    closingDate: body.closingDate || '',
+    reason: body.reason || ''
   }, sap);
-  return { drcNo: drcNo, rowNumber: sh.getLastRow(), created: true };
 }
 
 function nextDrcNo_(ac) {

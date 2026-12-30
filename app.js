@@ -24,7 +24,8 @@
     adminToken: '',
     pendingOtpToken: '',
     pendingSap: '',
-    editingDrcRow: 0,
+    editingMaintRow: 0,
+    editingDrcNo: '',
     loading: false,
     // Data arrays from backend (or demo)
     wo: [],           // WO tab rows
@@ -48,14 +49,14 @@
       { ac: '2TJET', woNo: 'AIESL-CA-103', ref: 'WO-103', note: 'Issued' }
     ];
     state.maintenance = [
-      { ac: '2TJEU', woNo: 'AIESL-CA-001', status: 'Closed', date: '2026-03-05', drcNo: '2TJEU/001', drcStatus: 'Closed', reason: '', signedOff: 'ADMIN' },
-      { ac: '2TJEU', woNo: 'AIESL-CA-002', status: 'Closed', date: '2026-03-08', drcNo: '2TJEU/002', drcStatus: 'Closed', reason: '', signedOff: 'ADMIN' },
-      { ac: '2TJEU', woNo: 'AIESL-CA-003', status: 'Under Progress', date: '2026-03-12', drcNo: '2TJEU/003', drcStatus: 'Open', reason: 'Awaiting consumable receipt', signedOff: 'ADMIN' },
-      { ac: '2TJEU', woNo: 'AIESL-CA-004', status: 'Open', date: '2026-03-15', drcNo: '2TJEU/004', drcStatus: 'Open', reason: '', signedOff: 'ADMIN' },
-      { ac: '2TJEU', woNo: 'AIESL-CA-005', status: 'Under Progress', date: '2026-03-18', drcNo: '2TJEU/005', drcStatus: 'Under Progress', reason: 'Part on order', signedOff: 'ADMIN' },
-      { ac: '2TJET', woNo: 'AIESL-CA-101', status: 'Closed', date: '2026-03-06', drcNo: '2TJET/001', drcStatus: 'Closed', reason: '', signedOff: 'ADMIN' },
-      { ac: '2TJET', woNo: 'AIESL-CA-102', status: 'Under Progress', date: '2026-03-14', drcNo: '2TJET/002', drcStatus: 'Open', reason: 'Troubleshooting in progress', signedOff: 'ADMIN' },
-      { ac: '2TJET', woNo: 'AIESL-CA-103', status: 'Open', date: '2026-03-20', drcNo: '', drcStatus: '', reason: '', signedOff: 'ADMIN' }
+      { ac: '2TJEU', woNo: 'AIESL-CA-001', status: 'Closed', date: '2026-03-05', description: 'Engine borescope inspection', closingDate: '2026-03-06', drcNo: '', drcStatus: '', reason: '', signedOff: 'ADMIN' },
+      { ac: '2TJEU', woNo: 'AIESL-CA-002', status: 'Closed', date: '2026-03-08', description: 'Landing gear check', closingDate: '2026-03-09', drcNo: '', drcStatus: '', reason: '', signedOff: 'ADMIN' },
+      { ac: '2TJEU', woNo: 'AIESL-CA-003', status: '', date: '2026-03-12', description: 'Hydraulic leak at fitting', closingDate: '', drcNo: '2TJEU/001', drcStatus: 'Open', reason: '', signedOff: 'ADMIN' },
+      { ac: '2TJEU', woNo: 'AIESL-CA-004', status: 'Open', date: '2026-03-15', description: 'Cabin lighting defect', closingDate: '', drcNo: '', drcStatus: '', reason: '', signedOff: 'ADMIN' },
+      { ac: '2TJEU', woNo: 'AIESL-CA-005', status: '', date: '2026-03-18', description: 'Brake wear beyond limit', closingDate: '', drcNo: '2TJEU/002', drcStatus: 'Under Progress', reason: 'Part on order', signedOff: 'ADMIN' },
+      { ac: '2TJET', woNo: 'AIESL-CA-101', status: 'Closed', date: '2026-03-06', description: 'APU inspection', closingDate: '2026-03-07', drcNo: '', drcStatus: '', reason: '', signedOff: 'ADMIN' },
+      { ac: '2TJET', woNo: 'AIESL-CA-102', status: '', date: '2026-03-14', description: 'Avionics fault message', closingDate: '', drcNo: '2TJET/001', drcStatus: 'Open', reason: 'Troubleshooting in progress', signedOff: 'ADMIN' },
+      { ac: '2TJET', woNo: 'AIESL-CA-103', status: 'Open', date: '2026-03-20', description: 'Seat track inspection', closingDate: '', drcNo: '', drcStatus: '', reason: '', signedOff: 'ADMIN' }
     ];
     state.material = [
       { date: '2026-03-10', ac: '2TJEU', woNo: 'AIESL-CA-003', consumableReq: 'Grease MIL-PRF-23827', qty: 2, consumableAvail: 'Not Available', consumableOrder: 'On Order', partReq: '', partAvail: '', partOrder: '' },
@@ -78,9 +79,24 @@
     var day = String(d.getDate()).padStart(2, '0');
     return y + '-' + m + '-' + day;
   }
+  function toDateInputValue(v) {
+    var s = String(v || '').trim();
+    if (!s) return '';
+    if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+    var m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/);
+    if (m) {
+      var day = Number(m[1]), mon = Number(m[2]), yr = Number(m[3]);
+      if (yr < 100) yr += 2000;
+      if (mon >= 1 && mon <= 12 && day >= 1 && day <= 31) {
+        return yr + '-' + String(mon).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+      }
+    }
+    return '';
+  }
   function niceDate(value) {
     if (!value) return '';
-    var d = new Date(value);
+    var iso = toDateInputValue(value);
+    var d = iso ? new Date(iso + 'T00:00:00') : new Date(value);
     if (isNaN(d.getTime())) return String(value);
     return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
   }
@@ -180,18 +196,18 @@
     return /^\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4}$/.test(String(v || '').trim());
   }
   function normalizeMaintenanceRows(rows) {
-    var statuses = { open: 1, closed: 1, 'under progress': 1 };
     return (rows || []).map(function (r) {
-      // Compensate for older backend mapping where B(Date Issue) landed in woNo,
-      // G(Description) in drcStatus and H(Closing Date) in reason.
-      if (looksLikeDate(r.woNo) && looksLikeDate(r.reason) && !statuses[norm(r.drcStatus)]) {
+      // Compensate for older backend mapping where col B(Date Issue/reported) landed in woNo:
+      // old woNo=B, status=D, date=E(DRC No.), drcNo=F(DRC Status), drcStatus=G(Description),
+      // reason=H(Closing Date). (Col C WO No. is not sent by the old mapping.)
+      if (looksLikeDate(r.woNo)) {
         return {
           ac: r.ac || '',
           date: r.woNo || '',
-          woNo: r.date || '',
+          woNo: '',
           status: r.status || '',
-          drcNo: r.drcNo || '',
-          drcStatus: '',
+          drcNo: r.date || '',
+          drcStatus: r.drcNo || '',
           description: r.drcStatus || '',
           closingDate: r.reason || '',
           reason: '',
@@ -253,6 +269,17 @@
   // -------------------- Derived / metrics --------------------
   function getWoFor(reg) { return state.wo.filter(function (r) { return norm(r.ac) === norm(reg); }); }
   function getMaintFor(reg) { return state.maintenance.filter(function (r) { return norm(r.ac) === norm(reg); }); }
+  function isDrcRow(r) {
+    return !!(String(r.drcStatus || '').trim() || String(r.drcNo || '').trim());
+  }
+  function isCountedDrc(r) {
+    // A DRC is counted ONLY when its DRC description has been entered.
+    return isDrcRow(r) && !!String(r.description || '').trim();
+  }
+  function isWoEntryRow(r) {
+    // Each entry counts either as a work order or as a DRC, never both.
+    return !isDrcRow(r);
+  }
 
   // Material rows may not carry an A/C column in the real sheet. Resolve ownership by:
   // 1) explicit A/C value, 2) WO No. matched against WO/Maintenance tabs, 3) unassigned rows.
@@ -297,19 +324,19 @@
         woIssued = wo.filter(function (r) { return String(r.ac || '').trim(); }).length;
       }
     } else {
-      // Fallback: unique WO numbers in maintenance for this AC.
+      // Fallback: unique WO numbers among WO entries in maintenance for this AC.
       var uniq = {};
-      maint.forEach(function (r) { if (r.woNo) uniq[norm(r.woNo)] = 1; });
+      maint.forEach(function (r) { if (isWoEntryRow(r) && r.woNo) uniq[norm(r.woNo)] = 1; });
       woIssued = Object.keys(uniq).length;
     }
 
-    // (b) WO Closed: Maintenance tab D col status = Closed.
-    var woClosed = maint.filter(function (r) { return norm(r.status) === 'closed'; }).length;
+    // (b) WO Closed: WO entries (not DRC rows) with Maintenance status = Closed.
+    var woClosed = maint.filter(function (r) { return isWoEntryRow(r) && norm(r.status) === 'closed'; }).length;
 
-    // (c) DRC Open: Maintenance tab F (total DRC) / G (status) -> count open status.
-    var drcOpen = maint.filter(function (r) { return norm(r.drcStatus) === 'open'; }).length;
-    // (d) DRC Closed.
-    var drcClosed = maint.filter(function (r) { return norm(r.drcStatus) === 'closed'; }).length;
+    // (c) DRC Open: DRC entries with DRC description entered and DRC status = Open.
+    var drcOpen = maint.filter(function (r) { return isCountedDrc(r) && norm(r.drcStatus) === 'open'; }).length;
+    // (d) DRC Closed: DRC entries with DRC description entered and DRC status = Closed.
+    var drcClosed = maint.filter(function (r) { return isCountedDrc(r) && norm(r.drcStatus) === 'closed'; }).length;
 
     // (e) Required consumables: Material Information, consumable in D col, order status in G col = On Order.
     var consumablesOnOrder = mat.filter(function (r) {
@@ -397,10 +424,6 @@
     if (woAcReg) woAcReg.value = ac.reg;
     var woMsn = $('woMsn');
     if (woMsn && !woMsn.dataset.touched) woMsn.value = ac.msn;
-    var wsAc = $('wsAc');
-    if (wsAc) wsAc.value = ac.reg;
-    var drcAc = $('drcAc');
-    if (drcAc) drcAc.value = ac.reg;
 
     // Sheet links
     applySheetLinks();
@@ -784,48 +807,29 @@
     });
     $('materialForm').addEventListener('submit', handleMaterialSave);
 
-    // Maintenance modal
+    // Maintenance modal (single window for either WO or DRC)
     $('btnAddMaint').addEventListener('click', function () {
       if (!ensureAdmin()) return;
-      prepMaintForm();
+      prepMaintForm('WO');
       openModal('maintModal');
     });
     $('maintForm').addEventListener('submit', handleMaintSave);
+    $('maintEntryType').addEventListener('change', syncMaintEntryMode);
     $('maintWoStatus').addEventListener('change', syncMaintReasonVisibility);
     $('maintDrcStatus').addEventListener('change', syncMaintReasonVisibility);
-    $('maintAc').addEventListener('change', updateMaintDrcPreview);
-
-    // Admin: Update WO Status
-    $('btnUpdateWoStatus').addEventListener('click', function () {
-      if (!ensureAdmin('Admin login required to update WO status.')) return;
-      prepWoStatusForm();
-      openModal('woStatusModal');
+    $('maintAc').addEventListener('change', function () {
+      populateWoDatalist('maintWoList', $('maintAc').value);
+      updateMaintDrcPreview();
     });
-    $('woStatusForm').addEventListener('submit', handleWoStatusSave);
-    $('wsAc').addEventListener('change', function () { populateWoDatalist('wsWoList', $('wsAc').value); });
-    $('wsStatus').addEventListener('change', syncWoStatusReasonVisibility);
-
-    // Admin: Enter / Update DRC Records
-    $('btnAddDrc').addEventListener('click', function () {
-      if (!ensureAdmin('Admin login required to enter DRC records.')) return;
-      prepDrcForm();
-      openModal('drcModal');
-    });
-    $('drcForm').addEventListener('submit', handleDrcSave);
-    $('drcAc').addEventListener('change', function () {
-      populateWoDatalist('drcWoList', $('drcAc').value);
-      if (!$('drcNoInput').value) $('drcNoInput').placeholder = 'Auto-generated (e.g. ' + ($('drcAc').value || state.selectedReg) + '/001)';
-    });
-    $('drcWoStatus').addEventListener('change', syncDrcReasonVisibility);
-    $('drcStatusInput').addEventListener('change', syncDrcReasonVisibility);
     $('maintTableBody').addEventListener('click', function (e) {
       var btn = e.target.closest ? e.target.closest('[data-edit-maint]') : null;
       if (!btn) return;
       if (!ensureAdmin('Admin login required to edit maintenance records.')) return;
       var rowNum = Number(btn.getAttribute('data-edit-maint') || 0);
       var row = state.maintenance.filter(function (r) { return Number(r.rowNumber) === rowNum; })[0] || null;
-      prepDrcForm(row || null, rowNum || 0);
-      openModal('drcModal');
+      var type = (row && (row.drcStatus || row.drcNo)) ? 'DRC' : 'WO';
+      prepMaintForm(type, row, rowNum);
+      openModal('maintModal');
     });
 
     // WO form
@@ -1125,25 +1129,58 @@
   }
 
   // -------------------- Maintenance form --------------------
-  function prepMaintForm() {
+  function prepMaintForm(type, row, rowNumber) {
     $('maintForm').reset();
-    $('maintDate').value = isoDate(new Date());
-    $('maintAc').value = state.selectedReg;
-    $('maintDesc').value = '';
-    $('maintClosingDate').value = '';
-    $('maintWoStatus').value = 'Open';
-    $('maintDrcStatus').value = '';
-    $('maintReason').value = '';
+    state.editingMaintRow = Number(rowNumber || 0);
+    state.editingDrcNo = (row && row.drcNo) || '';
+    type = type || 'WO';
+    $('maintDate').value = toDateInputValue(row && row.date) || isoDate(new Date());
+    $('maintAc').value = (row && row.ac) || state.selectedReg;
+    $('maintWoNo').value = (row && row.woNo) || '';
+    $('maintDesc').value = (row && row.description) || '';
+    $('maintClosingDate').value = toDateInputValue(row && row.closingDate) || '';
+    $('maintWoStatus').value = (row && row.status) || 'Open';
+    $('maintDrcStatus').value = (row && type === 'DRC' && row.drcStatus) || '';
+    $('maintDrcNo').value = (row && type === 'DRC' && row.drcNo) || '';
+    $('maintReason').value = (row && row.reason) || '';
+    $('maintEntryType').value = type;
+    $('maintModalTitle').textContent = state.editingMaintRow ? 'Update maintenance record' : (type === 'DRC' ? 'Enter DRC record' : 'Update WO');
     $('maintFormMsg').className = 'form-message';
     $('maintFormMsg').textContent = '';
+    populateWoDatalist('maintWoList', $('maintAc').value);
+    syncMaintEntryMode();
+  }
+
+  function syncMaintEntryMode() {
+    var type = $('maintEntryType').value || 'WO';
+    var isDrc = type === 'DRC';
+    $('maintWoStatusWrap').style.display = isDrc ? 'none' : '';
+    $('maintDrcStatusWrap').style.display = isDrc ? '' : 'none';
+    $('maintDrcNoWrap').style.display = isDrc ? '' : 'none';
+    $('maintWoStatus').required = !isDrc;
+    $('maintDrcStatus').required = isDrc;
+    $('maintDescLabel').textContent = isDrc ? 'DRC Description *' : 'Description';
+    $('maintDesc').placeholder = isDrc ? 'Enter DRC description (required for DRC counting)' : 'Description';
+    $('maintDesc').required = isDrc;
+    $('maintModeNote').textContent = isDrc
+      ? 'DRC entry: DRC description is required. If description is not entered, it will not be counted as a DRC.'
+      : 'WO entry: updates work order status/details only (no DRC counting).';
+    if (!isDrc) {
+      $('maintDrcStatus').value = '';
+      $('maintDrcNo').value = '';
+    }
+    $('maintSaveBtn').textContent = isDrc
+      ? (state.editingMaintRow ? 'Update DRC' : 'Save DRC')
+      : (state.editingMaintRow ? 'Update WO' : 'Save WO');
     syncMaintReasonVisibility();
-    updateMaintDrcPreview();
   }
 
   function syncMaintReasonVisibility() {
+    var type = $('maintEntryType').value || 'WO';
+    var isDrc = type === 'DRC';
     var woStatus = $('maintWoStatus').value;
     var drcStatus = $('maintDrcStatus').value;
-    var show = (norm(woStatus) === 'under progress' || norm(drcStatus) === 'under progress');
+    var show = isDrc ? (norm(drcStatus) === 'under progress') : (norm(woStatus) === 'under progress');
     $('maintReasonWrap').style.display = show ? '' : 'none';
     $('maintReason').required = show;
     updateMaintDrcPreview();
@@ -1165,11 +1202,12 @@
   }
 
   function updateMaintDrcPreview() {
+    var type = $('maintEntryType') ? $('maintEntryType').value : 'WO';
     var drcStatus = $('maintDrcStatus').value;
     var ac = $('maintAc').value || state.selectedReg;
-    if (drcStatus) {
+    if (type === 'DRC' && drcStatus) {
       // Preview next number (actual is confirmed by backend on save)
-      $('maintDrcNo').value = nextDrcNoFor(ac);
+      $('maintDrcNo').value = state.editingDrcNo || nextDrcNoFor(ac);
     } else {
       $('maintDrcNo').value = '';
     }
@@ -1181,35 +1219,54 @@
     var msg = $('maintFormMsg');
     msg.className = 'form-message';
 
+    var entryType = $('maintEntryType').value || 'WO';
+    var isDrc = entryType === 'DRC';
     var record = {
+      entryType: entryType,
+      rowNumber: state.editingMaintRow || 0,
       ac: $('maintAc').value,
       woNo: $('maintWoNo').value.trim(),
       description: $('maintDesc').value.trim(),
-      status: $('maintWoStatus').value,
+      status: isDrc ? '' : $('maintWoStatus').value,
       date: $('maintDate').value,
-      drcNo: $('maintDrcNo').value.trim(),
-      drcStatus: $('maintDrcStatus').value,
+      drcNo: isDrc ? $('maintDrcNo').value.trim() : '',
+      drcStatus: isDrc ? $('maintDrcStatus').value : '',
       reason: $('maintReason').value.trim(),
       closingDate: $('maintClosingDate').value,
       signedOff: state.adminUser || ''
     };
 
-    if (!record.ac || !record.woNo || !record.status || !record.date) {
-      showFormMsg(msg, 'A/C, WO No., WO Status and Date are required.', 'error');
+    if (!record.ac || !record.woNo || !record.date) {
+      showFormMsg(msg, 'A/C, WO No. and Date of Issue/Reported are required.', 'error');
       return;
     }
-    var needsReason = (norm(record.status) === 'under progress' || norm(record.drcStatus) === 'under progress');
-    if (needsReason && !record.reason) {
-      showFormMsg(msg, 'Please enter a reason for "Under Progress".', 'error');
-      return;
-    }
-    // If DRC status is provided but no DRC number, generate one.
-    if (record.drcStatus && !record.drcNo) {
-      record.drcNo = nextDrcNoFor(record.ac);
+    if (isDrc) {
+      if (!record.drcStatus) {
+        showFormMsg(msg, 'Please select DRC Status.', 'error');
+        return;
+      }
+      if (!record.description) {
+        showFormMsg(msg, 'DRC Description is required. Without it, the entry is not counted as a DRC.', 'error');
+        return;
+      }
+      if (norm(record.drcStatus) === 'under progress' && !record.reason) {
+        showFormMsg(msg, 'Please enter a reason for "Under Progress".', 'error');
+        return;
+      }
+      if (!record.drcNo) record.drcNo = nextDrcNoFor(record.ac);
       $('maintDrcNo').value = record.drcNo;
+    } else {
+      if (!record.status) {
+        showFormMsg(msg, 'Please select WO Status.', 'error');
+        return;
+      }
+      if (norm(record.status) === 'under progress' && !record.reason) {
+        showFormMsg(msg, 'Please enter a reason for "Under Progress".', 'error');
+        return;
+      }
+      record.drcNo = '';
+      record.drcStatus = '';
     }
-    // If no DRC status, no DRC number.
-    if (!record.drcStatus) record.drcNo = '';
 
     var btn = $('maintSaveBtn');
     btn.disabled = true;
@@ -1218,7 +1275,7 @@
     try {
       if (hasBackend()) {
         var res = await adminPost({
-          action: 'addMaintenance',
+          action: state.editingMaintRow ? 'updateMaintenance' : 'addMaintenance',
           userId: state.adminUser,
           record: record
         });
@@ -1227,25 +1284,54 @@
         if (res.drcNo) record.drcNo = res.drcNo;
         await loadAllData();
       } else {
-        state.maintenance.unshift({
-          ac: record.ac, woNo: record.woNo, description: record.description,
-          status: record.status, date: record.date, drcNo: record.drcNo,
-          drcStatus: record.drcStatus, reason: record.reason,
-          closingDate: record.closingDate, signedOff: record.signedOff
-        });
+        var targets = [];
+        if (state.editingMaintRow) {
+          targets = state.maintenance.filter(function (r) { return Number(r.rowNumber) === state.editingMaintRow; });
+        } else if (!isDrc) {
+          targets = state.maintenance.filter(function (r) {
+            return isWoEntryRow(r) && norm(r.ac) === norm(record.ac) && norm(r.woNo) === norm(record.woNo);
+          });
+        }
+        if (targets.length) {
+          targets.forEach(function (existing) {
+            existing.ac = record.ac;
+            existing.date = record.date;
+            existing.woNo = record.woNo;
+            existing.reason = record.reason;
+            existing.signedOff = record.signedOff || existing.signedOff;
+            if (record.closingDate) existing.closingDate = record.closingDate;
+            if (isDrc) {
+              existing.description = record.description;
+              existing.drcNo = record.drcNo;
+              existing.drcStatus = record.drcStatus;
+            } else {
+              existing.description = record.description;
+              existing.status = record.status;
+            }
+          });
+        } else {
+          state.maintenance.unshift({
+            ac: record.ac, woNo: record.woNo, description: record.description,
+            status: record.status, date: record.date, drcNo: record.drcNo,
+            drcStatus: record.drcStatus, reason: record.reason,
+            closingDate: record.closingDate, signedOff: record.signedOff
+          });
+        }
         renderAll();
       }
+      state.editingMaintRow = 0;
+      state.editingDrcNo = '';
       closeModal('maintModal');
-      toast('Maintenance record saved.', 'success');
+      toast(isDrc ? 'DRC record saved.' : 'Work order updated.', 'success');
     } catch (err) {
       console.error(err);
       showFormMsg(msg, 'Could not save: ' + err.message, 'error');
     } finally {
       btn.disabled = false;
-      btn.textContent = 'Save to Google Sheet';
+      syncMaintEntryMode();
     }
   }
-  // -------------------- Admin: Update WO Status & DRC Records --------------------
+  // -------------------- WO number suggestions --------------------
   function populateWoDatalist(listId, ac) {
     var el = $(listId);
     if (!el) return;
@@ -1261,178 +1347,6 @@
       return '<option value="' + esc(v) + '"></option>';
     }).filter(Boolean);
     el.innerHTML = opts.join('');
-  }
-
-  function prepWoStatusForm() {
-    $('woStatusForm').reset();
-    $('wsAc').value = state.selectedReg;
-    $('wsDate').value = isoDate(new Date());
-    $('wsClosingDate').value = '';
-    $('wsDesc').value = '';
-    $('wsReason').value = '';
-    populateWoDatalist('wsWoList', state.selectedReg);
-    $('wsFormMsg').className = 'form-message';
-    $('wsFormMsg').textContent = '';
-    syncWoStatusReasonVisibility();
-  }
-
-  function syncWoStatusReasonVisibility() {
-    var show = norm($('wsStatus').value) === 'under progress';
-    $('wsReasonWrap').style.display = show ? '' : 'none';
-    $('wsReason').required = show;
-  }
-
-  async function handleWoStatusSave(e) {
-    e.preventDefault();
-    if (!ensureAdmin('Admin login required to update WO status.')) return;
-    var msg = $('wsFormMsg');
-    msg.className = 'form-message';
-    var payload = {
-      ac: $('wsAc').value,
-      woNo: $('wsWoNo').value.trim(),
-      status: $('wsStatus').value,
-      date: $('wsDate').value,
-      closingDate: $('wsClosingDate').value,
-      description: $('wsDesc').value.trim(),
-      reason: $('wsReason').value.trim()
-    };
-    if (!payload.ac || !payload.woNo || !payload.status) {
-      showFormMsg(msg, 'A/C, WO No. and WO Status are required.', 'error');
-      return;
-    }
-    if (norm(payload.status) === 'under progress' && !payload.reason) {
-      showFormMsg(msg, 'Please enter a reason for "Under Progress".', 'error');
-      return;
-    }
-    var btn = $('wsSaveBtn');
-    btn.disabled = true;
-    btn.textContent = 'Updating...';
-    try {
-      if (hasBackend()) {
-        var res = await adminPost(Object.assign({ action: 'updateWoStatus' }, payload));
-        if (!res || res.ok === false) throw new Error((res && res.error) || 'Update failed');
-        await loadAllData();
-      } else {
-        var matched = state.maintenance.filter(function (r) {
-          return norm(r.ac) === norm(payload.ac) && norm(r.woNo) === norm(payload.woNo);
-        });
-        if (!matched.length) {
-          state.maintenance.unshift(Object.assign({ drcNo: '', drcStatus: '', signedOff: state.adminUser }, payload));
-        } else {
-          matched.forEach(function (r) {
-            r.status = payload.status;
-            if (payload.date) r.date = payload.date;
-            if (payload.reason) r.reason = payload.reason;
-            r.signedOff = state.adminUser;
-          });
-        }
-        renderAll();
-      }
-      closeModal('woStatusModal');
-      toast('WO status updated.', 'success');
-    } catch (err) {
-      showFormMsg(msg, 'Could not update WO status: ' + err.message, 'error');
-    } finally {
-      btn.disabled = false;
-      btn.textContent = 'Update WO Status';
-    }
-  }
-
-  function prepDrcForm(row, rowNumber) {
-    state.editingDrcRow = Number(rowNumber || (row && row.rowNumber) || 0);
-    $('drcForm').reset();
-    $('drcAc').value = (row && row.ac) || state.selectedReg;
-    $('drcWoNo').value = (row && row.woNo) || '';
-    $('drcWoStatus').value = (row && row.status) || '';
-    $('drcStatusInput').value = (row && row.drcStatus) || 'Open';
-    $('drcNoInput').value = (row && row.drcNo) || '';
-    $('drcDate').value = (row && row.date) || isoDate(new Date());
-    $('drcClosingDate').value = (row && row.closingDate) || '';
-    $('drcDesc').value = (row && row.description) || '';
-    $('drcReason').value = (row && row.reason) || '';
-    populateWoDatalist('drcWoList', $('drcAc').value);
-    $('drcModalTitle').textContent = state.editingDrcRow ? 'Update DRC Record' : 'Enter DRC Record';
-    $('drcSaveBtn').textContent = state.editingDrcRow ? 'Update DRC Record' : 'Save DRC Record';
-    $('drcFormMsg').className = 'form-message';
-    $('drcFormMsg').textContent = '';
-    if (!state.editingDrcRow && !$('drcNoInput').value) {
-      $('drcNoInput').placeholder = 'Auto-generated (e.g. ' + ($('drcAc').value || state.selectedReg) + '/001)';
-    }
-    syncDrcReasonVisibility();
-  }
-
-  function syncDrcReasonVisibility() {
-    var show = (norm($('drcWoStatus').value) === 'under progress' || norm($('drcStatusInput').value) === 'under progress');
-    $('drcReasonWrap').style.display = show ? '' : 'none';
-    $('drcReason').required = show;
-  }
-
-  async function handleDrcSave(e) {
-    e.preventDefault();
-    if (!ensureAdmin('Admin login required to enter DRC records.')) return;
-    var msg = $('drcFormMsg');
-    msg.className = 'form-message';
-    var payload = {
-      rowNumber: state.editingDrcRow,
-      ac: $('drcAc').value,
-      woNo: $('drcWoNo').value.trim(),
-      woStatus: $('drcWoStatus').value,
-      drcStatus: $('drcStatusInput').value,
-      drcNo: $('drcNoInput').value.trim(),
-      date: $('drcDate').value,
-      closingDate: $('drcClosingDate').value,
-      description: $('drcDesc').value.trim(),
-      reason: $('drcReason').value.trim()
-    };
-    if (!payload.ac || !payload.woNo || !payload.drcStatus) {
-      showFormMsg(msg, 'A/C, WO No. and DRC Status are required.', 'error');
-      return;
-    }
-    if (norm(payload.woStatus) === 'under progress' || norm(payload.drcStatus) === 'under progress') {
-      if (!payload.reason) {
-        showFormMsg(msg, 'Please enter a reason for "Under Progress".', 'error');
-        return;
-      }
-    }
-    var btn = $('drcSaveBtn');
-    btn.disabled = true;
-    btn.textContent = 'Saving...';
-    try {
-      if (hasBackend()) {
-        var res = await adminPost(Object.assign({ action: 'saveDrc' }, payload));
-        if (!res || res.ok === false) throw new Error((res && res.error) || 'Save failed');
-        await loadAllData();
-      } else {
-        var target = state.maintenance.filter(function (r) {
-          return payload.rowNumber ? Number(r.rowNumber) === payload.rowNumber :
-            (norm(r.ac) === norm(payload.ac) && norm(r.drcNo) === norm(payload.drcNo) && !!payload.drcNo);
-        })[0];
-        var drcNo = payload.drcNo || nextDrcNoFor(payload.ac);
-        if (target) {
-          target.drcNo = drcNo;
-          target.drcStatus = payload.drcStatus;
-          if (payload.woStatus) target.status = payload.woStatus;
-          if (payload.date) target.date = payload.date;
-          if (payload.reason || norm(payload.drcStatus) === 'under progress') target.reason = payload.reason;
-          target.signedOff = state.adminUser;
-        } else {
-          state.maintenance.unshift({
-            ac: payload.ac, woNo: payload.woNo,
-            status: payload.woStatus || 'Open', date: payload.date || isoDate(new Date()),
-            drcNo: drcNo, drcStatus: payload.drcStatus, reason: payload.reason,
-            signedOff: state.adminUser
-          });
-        }
-        renderAll();
-      }
-      closeModal('drcModal');
-      toast(state.editingDrcRow ? 'DRC record updated.' : 'DRC record saved.', 'success');
-    } catch (err) {
-      showFormMsg(msg, 'Could not save DRC record: ' + err.message, 'error');
-    } finally {
-      btn.disabled = false;
-      btn.textContent = state.editingDrcRow ? 'Update DRC Record' : 'Save DRC Record';
-    }
   }
 
   // -------------------- Print / Share --------------------
@@ -1514,18 +1428,14 @@
       return '<option value="' + esc(a.reg) + '">' + esc(a.reg) + '</option>';
     }).join('');
 
-    // Material/maint/WO status/DRC AC selects
+    // Material/maintenance A/C selects
     var matAc = $('matAc');
     var maintAc = $('maintAc');
-    var wsAc = $('wsAc');
-    var drcAc = $('drcAc');
     var opts = AIRCRAFT.map(function (a) {
       return '<option value="' + esc(a.reg) + '">' + esc(a.reg) + ' (MSN ' + esc(a.msn) + ')</option>';
     }).join('');
     matAc.innerHTML = opts;
     maintAc.innerHTML = opts;
-    wsAc.innerHTML = opts;
-    drcAc.innerHTML = opts;
 
     // Default dates
     $('woDate').value = isoDate(new Date());
