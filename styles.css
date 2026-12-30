@@ -309,6 +309,91 @@ body.is-admin .admin-only-col { display: table-cell !important; }
 .tab-panel { display: none; flex-direction: column; gap: 22px; }
 .tab-panel.active { display: flex; }
 
+/* ============ Colourful tab backgrounds (soft pastel, high readability) ============ */
+.tab-panel {
+  padding: 24px 24px 26px;
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  min-height: calc(100vh - 120px);
+  box-shadow: 0 2px 6px rgba(22, 38, 63, 0.03);
+}
+
+/* Overview - Sky Blue */
+#tab-overview {
+  background: linear-gradient(135deg, #eaf2ff 0%, #f3f8ff 50%, #ecf4ff 100%);
+  border-color: #cfe1fb;
+}
+#tab-overview .page-head .eyebrow { color: #2b6cb0; }
+.nav-item.active[data-tab="overview"] {
+  background: #e5f0ff; color: #1e4f8a; border-color: #c8ddfb;
+  box-shadow: inset 3px 0 0 #3b82d6;
+}
+.nav-item[data-tab="overview"]:hover { background: #f0f6ff; color: #1e4f8a; }
+
+/* Material Information - Teal / Mint */
+#tab-material {
+  background: linear-gradient(135deg, #e6f5f3 0%, #f2fbfa 50%, #ebf8f3 100%);
+  border-color: #bfe8e3;
+}
+#tab-material .page-head .eyebrow { color: #0f766e; }
+.nav-item.active[data-tab="material"] {
+  background: #dff5f2; color: #0f6662; border-color: #bce7e2;
+  box-shadow: inset 3px 0 0 #14a39a;
+}
+.nav-item[data-tab="material"]:hover { background: #eefaf8; color: #0f6662; }
+
+/* WO Details - Soft Violet */
+#tab-wo-details {
+  background: linear-gradient(135deg, #f2eeff 0%, #f8f6ff 50%, #f3efff 100%);
+  border-color: #ddd4fc;
+}
+#tab-wo-details .page-head .eyebrow { color: #6447c2; }
+.nav-item.active[data-tab="wo-details"] {
+  background: #ece7ff; color: #5335ad; border-color: #dbd1fb;
+  box-shadow: inset 3px 0 0 #7c5ce0;
+}
+.nav-item[data-tab="wo-details"]:hover { background: #f5f2ff; color: #5335ad; }
+
+/* Create Additional WO - Warm Amber (admin only) */
+#tab-wo {
+  background: linear-gradient(135deg, #fff1da 0%, #fffbf2 50%, #fff3e4 100%);
+  border-color: #f5dcb5;
+}
+#tab-wo .page-head .eyebrow { color: #8f5208; }
+.nav-item.active[data-tab="wo"] {
+  background: #fff0d9; color: #92540a; border-color: #f4d6a7;
+  box-shadow: inset 3px 0 0 #e29a28;
+}
+.nav-item[data-tab="wo"]:hover { background: #fff8ec; color: #92540a; }
+
+/* Maintenance Records - Fresh Green */
+#tab-maintenance {
+  background: linear-gradient(135deg, #eaf7ee 0%, #f6fcf8 50%, #eefaf1 100%);
+  border-color: #c8ecd3;
+}
+#tab-maintenance .page-head .eyebrow { color: #1f7a4c; }
+.nav-item.active[data-tab="maintenance"] {
+  background: #e3f6ea; color: #1a6840; border-color: #c4ebd0;
+  box-shadow: inset 3px 0 0 #2f9e62;
+}
+.nav-item[data-tab="maintenance"]:hover { background: #f0faf3; color: #1a6840; }
+
+/* Work Stoppage - Soft Rose / Coral */
+#tab-stoppage {
+  background: linear-gradient(135deg, #ffeff1 0%, #fff8f9 50%, #fff1ee 100%);
+  border-color: #f6cfd7;
+}
+#tab-stoppage .page-head .eyebrow { color: #b2384b; }
+.nav-item.active[data-tab="stoppage"] {
+  background: #fce9ed; color: #a53549; border-color: #f6cbd4;
+  box-shadow: inset 3px 0 0 #e06377;
+}
+.nav-item[data-tab="stoppage"]:hover { background: #fef3f5; color: #a53549; }
+
+@media (max-width: 700px) {
+  .tab-panel { padding: 16px 14px 18px; border-radius: 16px; min-height: calc(100vh - 110px); }
+}
+
 /* Page head */
 .page-head {
   display: flex;
@@ -921,7 +1006,17 @@ body.is-admin .admin-only-col { display: table-cell !important; }
   .page-head-actions, .modal, .btn, .search-wrap, .sidebar-foot, .no-print { display: none !important; }
   .app-shell { display: block !important; min-height: auto; }
   .main { padding: 0 !important; }
-  .tab-panel { display: none !important; }
+  .tab-panel {
+    display: none !important;
+    background: none !important;
+    background-image: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    min-height: 0 !important;
+    box-shadow: none !important;
+  }
   .panel { box-shadow: none !important; border: 1px solid #bbb; }
   .panel-head { padding: 10px 0; border-bottom: 1px solid #999; }
   .table-foot { background: #fff; }
