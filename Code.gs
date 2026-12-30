@@ -45,20 +45,29 @@ var WO_COL = {
   COUNT: 4     // D - Customer Req. No./Ref. (spec: "count the number in D column")
 };
 
+// Aligned to the live "Maintenance" tab of Challenge Air.XLSX:
+// A: A/C, B: Date Issue/reported, C: WO No., D: Status, E: DRC No., F: DRC Status,
+// G: Description, H: Closing Date, I: Reason (Under Progress), J: Part required,
+// K: Consumable Req., L: Remarks, M: Signed Off (User)
 var MAINT_COL = {
-  AC: 1,         // A - A/C
-  WO_NO: 2,      // B - WO No.
-  STATUS: 4,     // D - Status (spec: "D column of Maintenance tab i.e status")
-  DATE: 5,       // E - Date
-  DRC_NO: 6,     // F - DRC No. (spec: save generated DRC no in F)
-  DRC_STATUS: 7, // G - DRC Status (open/closed/under progress)
-  REASON: 8,     // H - Reason for Under Progress
-  SIGNED_OFF: 12 // L - Signed Off (user ID)
+  AC: 1,            // A - A/C
+  DATE: 2,          // B - Date Issue/reported
+  WO_NO: 3,         // C - WO No.
+  STATUS: 4,        // D - Status
+  DRC_NO: 5,        // E - DRC No.
+  DRC_STATUS: 6,    // F - DRC Status
+  DESCRIPTION: 7,   // G - Description
+  CLOSING_DATE: 8,  // H - Closing Date
+  REASON: 9,        // I - Reason (Under Progress)
+  PART_REQ: 10,     // J - Part required
+  CONSUMABLE_REQ: 11, // K - Consumable Req.
+  REMARKS: 12,      // L - Remarks
+  SIGNED_OFF: 13    // M - Signed Off (User)
 };
 var MAINT_HEADERS = [
-  'A/C', 'WO No.', 'Description', 'Status', 'Date',
-  'DRC No.', 'DRC Status', 'Reason (Under Progress)',
-  'Part required', 'Consumable Req.', 'Remarks', 'Signed Off (User)'
+  'A/C', 'Date Issue/reported', 'WO No.', 'Status', 'DRC No.', 'DRC Status',
+  'Description', 'Closing Date', 'Reason (Under Progress)', 'Part required',
+  'Consumable Req.', 'Remarks', 'Signed Off (User)'
 ];
 
 var MATERIAL_COL = {
@@ -332,11 +341,13 @@ function getMaintenance_() {
     return {
       ac: str_(val_(r, MAINT_COL.AC)),
       woNo: str_(val_(r, MAINT_COL.WO_NO)),
+      description: str_(val_(r, MAINT_COL.DESCRIPTION)),
       status: str_(val_(r, MAINT_COL.STATUS)),
       date: str_(val_(r, MAINT_COL.DATE)),
       drcNo: str_(val_(r, MAINT_COL.DRC_NO)),
       drcStatus: str_(val_(r, MAINT_COL.DRC_STATUS)),
       reason: str_(val_(r, MAINT_COL.REASON)),
+      closingDate: str_(val_(r, MAINT_COL.CLOSING_DATE)),
       signedOff: str_(val_(r, MAINT_COL.SIGNED_OFF)),
       rowNumber: i + 2 // 1-based Google Sheet row number, used for admin inline updates
     };
@@ -498,7 +509,8 @@ function upgradeMaintenanceHeaders_() {
   var lastCol = sh.getLastColumn();
   var headers = lastCol > 0 ? sh.getRange(1, 1, 1, lastCol).getValues()[0].map(str_) : [];
   var joined = headers.join(' ').toLowerCase();
-  if (joined.indexOf('drc') !== -1 && joined.indexOf('signed off') !== -1) return; // already upgraded
+  if (joined.indexOf('date issue') !== -1 && joined.indexOf('closing date') !== -1 &&
+      joined.indexOf('description') !== -1 && joined.indexOf('signed off') !== -1) return; // already in live schema
 
   var oldRows = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, lastCol).getValues() : [];
   var mapped = oldRows.map(function (r) {
@@ -508,8 +520,8 @@ function upgradeMaintenanceHeaders_() {
     nr[MAINT_COL.WO_NO - 1] = str_(val_(r, 4));      // old D = WO No.
     nr[MAINT_COL.STATUS - 1] = str_(val_(r, 5));     // old E = Status
     nr[MAINT_COL.DATE - 1] = str_(val_(r, 2));       // old B = Date
-    nr[8] = str_(val_(r, 6));                        // old F = Part required -> I
-    nr[9] = str_(val_(r, 7));                        // old G = Consumable Req. -> J
+    nr[MAINT_COL.PART_REQ - 1] = str_(val_(r, 6));   // old F = Part required -> J
+    nr[MAINT_COL.CONSUMABLE_REQ - 1] = str_(val_(r, 7)); // old G = Consumable Req. -> K
     return nr;
   });
 
@@ -558,14 +570,15 @@ function addMaintenanceRow_(rec, userId) {
   var row = [];
   row[MAINT_COL.AC - 1] = rec.ac || '';
   row[MAINT_COL.WO_NO - 1] = rec.woNo || '';
-  // col C left as-is (description) not collected by form
+  row[MAINT_COL.DESCRIPTION - 1] = rec.description || '';
   row[MAINT_COL.STATUS - 1] = rec.status || '';
   row[MAINT_COL.DATE - 1] = rec.date || '';
   row[MAINT_COL.DRC_NO - 1] = drcNo;
   row[MAINT_COL.DRC_STATUS - 1] = drcStatus;
   row[MAINT_COL.REASON - 1] = rec.reason || '';
+  row[MAINT_COL.CLOSING_DATE - 1] = rec.closingDate || '';
   row[MAINT_COL.SIGNED_OFF - 1] = userId || rec.signedOff || '';
-  sh.appendRow(padRow_(row, Math.max(sh.getLastColumn(), 12)));
+  sh.appendRow(padRow_(row, Math.max(sh.getLastColumn(), MAINT_HEADERS.length)));
   return drcNo;
 }
 
@@ -575,9 +588,11 @@ function isoNow_() {
 
 function setMaintCells_(sh, rowNum, fields) {
   var map = {
-    ac: MAINT_COL.AC, woNo: MAINT_COL.WO_NO, status: MAINT_COL.STATUS,
-    date: MAINT_COL.DATE, drcNo: MAINT_COL.DRC_NO, drcStatus: MAINT_COL.DRC_STATUS,
-    reason: MAINT_COL.REASON, signedOff: MAINT_COL.SIGNED_OFF
+    ac: MAINT_COL.AC, woNo: MAINT_COL.WO_NO, description: MAINT_COL.DESCRIPTION,
+    status: MAINT_COL.STATUS, date: MAINT_COL.DATE,
+    drcNo: MAINT_COL.DRC_NO, drcStatus: MAINT_COL.DRC_STATUS,
+    reason: MAINT_COL.REASON, closingDate: MAINT_COL.CLOSING_DATE,
+    signedOff: MAINT_COL.SIGNED_OFF
   };
   Object.keys(fields).forEach(function (k) {
     if (map[k] && fields[k] !== undefined) sh.getRange(rowNum, map[k]).setValue(fields[k]);
@@ -593,9 +608,11 @@ function updateWoStatus_(body, sap) {
   var status = str_(body.status || '');
   var reason = str_(body.reason || '');
   var date = str_(body.date || '');
+  var description = str_(body.description || '');
+  var closingDate = str_(body.closingDate || '');
   if (!ac || !woNo || !status) throw new Error('A/C, WO No. and WO Status are required.');
 
-  var rows = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, 12).getValues() : [];
+  var rows = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, MAINT_HEADERS.length).getValues() : [];
   var updated = 0;
   for (var i = 0; i < rows.length; i++) {
     if (norm_(val_(rows[i], MAINT_COL.AC)) === norm_(ac) &&
@@ -603,6 +620,8 @@ function updateWoStatus_(body, sap) {
       var rowNum = i + 2;
       var fields = { status: status, signedOff: sap };
       if (date) fields.date = date;
+      if (description) fields.description = description;
+      if (closingDate) fields.closingDate = closingDate;
       if (reason) fields.reason = reason;
       setMaintCells_(sh, rowNum, fields);
       updated++;
@@ -610,7 +629,7 @@ function updateWoStatus_(body, sap) {
   }
   if (!updated) {
     // Start tracking this WO in the Maintenance tab.
-    addMaintenanceRow_({ ac: ac, woNo: woNo, status: status, date: date || isoNow_(), reason: reason }, sap);
+    addMaintenanceRow_({ ac: ac, woNo: woNo, status: status, date: date || isoNow_(), description: description, closingDate: closingDate, reason: reason }, sap);
     return 1;
   }
   return updated;
@@ -626,6 +645,8 @@ function saveDrc_(body, sap) {
   var woStatus = str_(body.woStatus || '');
   var reason = str_(body.reason || '');
   var date = str_(body.date || '');
+  var description = str_(body.description || '');
+  var closingDate = str_(body.closingDate || '');
   var drcNo = str_(body.drcNo || '');
   var rowNumber = Number(body.rowNumber || 0);
   if (!ac || !woNo || !drcStatus) throw new Error('A/C, WO No. and DRC Status are required.');
@@ -637,7 +658,7 @@ function saveDrc_(body, sap) {
   if (rowNumber >= 2 && rowNumber <= sh.getLastRow()) {
     target = rowNumber;
   } else if (drcNo) {
-    var rows = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, 12).getValues() : [];
+    var rows = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, MAINT_HEADERS.length).getValues() : [];
     for (var i = 0; i < rows.length; i++) {
       if (norm_(val_(rows[i], MAINT_COL.DRC_NO)) === norm_(drcNo)) { target = i + 2; break; }
     }
@@ -650,6 +671,8 @@ function saveDrc_(body, sap) {
     var fields = { ac: ac || curAc, woNo: woNo, drcNo: drcNo, drcStatus: drcStatus, signedOff: sap };
     if (woStatus) fields.status = woStatus;
     if (date) fields.date = date;
+    if (description) fields.description = description;
+    if (closingDate) fields.closingDate = closingDate;
     if (reason || norm_(woStatus) === 'under progress' || norm_(drcStatus) === 'under progress') fields.reason = reason;
     setMaintCells_(sh, target, fields);
     return { drcNo: drcNo, rowNumber: target, created: false };
@@ -671,7 +694,8 @@ function saveDrc_(body, sap) {
   if (!drcNo) drcNo = nextDrcNo_(ac);
   addMaintenanceRow_({
     ac: ac, woNo: woNo, status: woStatus, date: date || isoNow_(),
-    drcNo: drcNo, drcStatus: drcStatus, reason: reason
+    drcNo: drcNo, drcStatus: drcStatus, reason: reason,
+    description: description, closingDate: closingDate
   }, sap);
   return { drcNo: drcNo, rowNumber: sh.getLastRow(), created: true };
 }

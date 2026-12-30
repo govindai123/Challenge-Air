@@ -176,6 +176,33 @@
     });
   }
 
+  function looksLikeDate(v) {
+    return /^\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4}$/.test(String(v || '').trim());
+  }
+  function normalizeMaintenanceRows(rows) {
+    var statuses = { open: 1, closed: 1, 'under progress': 1 };
+    return (rows || []).map(function (r) {
+      // Compensate for older backend mapping where B(Date Issue) landed in woNo,
+      // G(Description) in drcStatus and H(Closing Date) in reason.
+      if (looksLikeDate(r.woNo) && looksLikeDate(r.reason) && !statuses[norm(r.drcStatus)]) {
+        return {
+          ac: r.ac || '',
+          date: r.woNo || '',
+          woNo: r.date || '',
+          status: r.status || '',
+          drcNo: r.drcNo || '',
+          drcStatus: '',
+          description: r.drcStatus || '',
+          closingDate: r.reason || '',
+          reason: '',
+          signedOff: r.signedOff || '',
+          rowNumber: r.rowNumber
+        };
+      }
+      return r;
+    });
+  }
+
   async function loadAllData() {
     if (!hasBackend()) {
       buildDemoData();
@@ -190,7 +217,7 @@
       // Expect { ok:true, wo:[], maintenance:[], material:[], stoppage:[] }
       if (data && data.ok === false) throw new Error(data.error || 'Backend error');
       state.wo = Array.isArray(data.wo) ? data.wo : [];
-      state.maintenance = Array.isArray(data.maintenance) ? data.maintenance : [];
+      state.maintenance = normalizeMaintenanceRows(Array.isArray(data.maintenance) ? data.maintenance : []);
       state.material = normalizeMaterialRows(Array.isArray(data.material) ? data.material : []);
       state.stoppage = Array.isArray(data.stoppage) ? data.stoppage : [];
       state.meta = data.meta || null;
@@ -480,19 +507,21 @@
     var q = norm(($('maintSearch').value || ''));
     var rows = getMaintFor(state.selectedReg).filter(function (r) {
       if (!q) return true;
-      var hay = [r.ac, r.woNo, r.status, r.date, r.drcNo, r.drcStatus, r.reason, r.signedOff].join(' ').toLowerCase();
+      var hay = [r.ac, r.date, r.woNo, r.description, r.status, r.closingDate, r.drcNo, r.drcStatus, r.reason, r.signedOff].join(' ').toLowerCase();
       return hay.indexOf(q) !== -1;
     });
     var tbody = $('maintTableBody');
     if (!rows.length) {
-      tbody.innerHTML = '<tr class="empty-row"><td colspan="' + (state.isAdmin ? 9 : 8) + '">No maintenance records found for ' + esc(state.selectedReg) + '.</td></tr>';
+      tbody.innerHTML = '<tr class="empty-row"><td colspan="' + (state.isAdmin ? 11 : 10) + '">No maintenance records found for ' + esc(state.selectedReg) + '.</td></tr>';
     } else {
       tbody.innerHTML = rows.map(function (r) {
         return '<tr>' +
           '<td><strong>' + esc(r.ac) + '</strong></td>' +
-          '<td class="mono">' + esc(r.woNo) + '</td>' +
-          '<td>' + statusPill(r.status) + '</td>' +
           '<td>' + esc(niceDate(r.date)) + '</td>' +
+          '<td class="mono">' + esc(r.woNo) + '</td>' +
+          '<td>' + esc(r.description || '') + '</td>' +
+          '<td>' + statusPill(r.status) + '</td>' +
+          '<td>' + esc(niceDate(r.closingDate)) + '</td>' +
           '<td class="mono">' + esc(r.drcNo || '—') + '</td>' +
           '<td>' + statusPill(r.drcStatus) + '</td>' +
           '<td>' + esc(r.reason || '') + '</td>' +
@@ -1100,6 +1129,8 @@
     $('maintForm').reset();
     $('maintDate').value = isoDate(new Date());
     $('maintAc').value = state.selectedReg;
+    $('maintDesc').value = '';
+    $('maintClosingDate').value = '';
     $('maintWoStatus').value = 'Open';
     $('maintDrcStatus').value = '';
     $('maintReason').value = '';
@@ -1153,11 +1184,13 @@
     var record = {
       ac: $('maintAc').value,
       woNo: $('maintWoNo').value.trim(),
+      description: $('maintDesc').value.trim(),
       status: $('maintWoStatus').value,
       date: $('maintDate').value,
       drcNo: $('maintDrcNo').value.trim(),
       drcStatus: $('maintDrcStatus').value,
       reason: $('maintReason').value.trim(),
+      closingDate: $('maintClosingDate').value,
       signedOff: state.adminUser || ''
     };
 
@@ -1194,7 +1227,12 @@
         if (res.drcNo) record.drcNo = res.drcNo;
         await loadAllData();
       } else {
-        state.maintenance.unshift(record);
+        state.maintenance.unshift({
+          ac: record.ac, woNo: record.woNo, description: record.description,
+          status: record.status, date: record.date, drcNo: record.drcNo,
+          drcStatus: record.drcStatus, reason: record.reason,
+          closingDate: record.closingDate, signedOff: record.signedOff
+        });
         renderAll();
       }
       closeModal('maintModal');
@@ -1229,6 +1267,8 @@
     $('woStatusForm').reset();
     $('wsAc').value = state.selectedReg;
     $('wsDate').value = isoDate(new Date());
+    $('wsClosingDate').value = '';
+    $('wsDesc').value = '';
     $('wsReason').value = '';
     populateWoDatalist('wsWoList', state.selectedReg);
     $('wsFormMsg').className = 'form-message';
@@ -1252,6 +1292,8 @@
       woNo: $('wsWoNo').value.trim(),
       status: $('wsStatus').value,
       date: $('wsDate').value,
+      closingDate: $('wsClosingDate').value,
+      description: $('wsDesc').value.trim(),
       reason: $('wsReason').value.trim()
     };
     if (!payload.ac || !payload.woNo || !payload.status) {
@@ -1305,6 +1347,8 @@
     $('drcStatusInput').value = (row && row.drcStatus) || 'Open';
     $('drcNoInput').value = (row && row.drcNo) || '';
     $('drcDate').value = (row && row.date) || isoDate(new Date());
+    $('drcClosingDate').value = (row && row.closingDate) || '';
+    $('drcDesc').value = (row && row.description) || '';
     $('drcReason').value = (row && row.reason) || '';
     populateWoDatalist('drcWoList', $('drcAc').value);
     $('drcModalTitle').textContent = state.editingDrcRow ? 'Update DRC Record' : 'Enter DRC Record';
@@ -1336,6 +1380,8 @@
       drcStatus: $('drcStatusInput').value,
       drcNo: $('drcNoInput').value.trim(),
       date: $('drcDate').value,
+      closingDate: $('drcClosingDate').value,
+      description: $('drcDesc').value.trim(),
       reason: $('drcReason').value.trim()
     };
     if (!payload.ac || !payload.woNo || !payload.drcStatus) {

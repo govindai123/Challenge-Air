@@ -506,9 +506,11 @@
               <thead>
                 <tr>
                   <th>A/C</th>
+                  <th>Date of Issue/Reported</th>
                   <th>WO No.</th>
+                  <th>Description</th>
                   <th>WO Status</th>
-                  <th>Date</th>
+                  <th>Closing Date</th>
                   <th>DRC No.</th>
                   <th>DRC Status</th>
                   <th>Reason (Under Progress)</th>
@@ -717,8 +719,16 @@
           </select>
         </div>
         <div class="field">
+          <label for="maintDate">Date of Issue/Reported *</label>
+          <input type="date" id="maintDate" required />
+        </div>
+        <div class="field">
           <label for="maintWoNo">WO No. *</label>
           <input type="text" id="maintWoNo" required placeholder="WO number" />
+        </div>
+        <div class="field field-full">
+          <label for="maintDesc">Description</label>
+          <input type="text" id="maintDesc" placeholder="Description" />
         </div>
         <div class="field">
           <label for="maintWoStatus">WO Status *</label>
@@ -729,8 +739,8 @@
           </select>
         </div>
         <div class="field">
-          <label for="maintDate">Date *</label>
-          <input type="date" id="maintDate" required />
+          <label for="maintClosingDate">Closing Date</label>
+          <input type="date" id="maintClosingDate" />
         </div>
         <div class="field">
           <label for="maintDrcStatus">DRC Status</label>
@@ -792,8 +802,16 @@
           </select>
         </div>
         <div class="field">
-          <label for="wsDate">Date</label>
+          <label for="wsDate">Date of Issue/Reported</label>
           <input type="date" id="wsDate" />
+        </div>
+        <div class="field">
+          <label for="wsClosingDate">Closing Date</label>
+          <input type="date" id="wsClosingDate" />
+        </div>
+        <div class="field field-full">
+          <label for="wsDesc">Description</label>
+          <input type="text" id="wsDesc" placeholder="Description" />
         </div>
         <div class="field field-full" id="wsReasonWrap" style="display:none;">
           <label for="wsReason">Reason for Under Progress *</label>
@@ -855,8 +873,16 @@
           <input type="text" id="drcNoInput" placeholder="Auto-generated (e.g. 2TJEU/001)" />
         </div>
         <div class="field">
-          <label for="drcDate">Date</label>
+          <label for="drcDate">Date of Issue/Reported</label>
           <input type="date" id="drcDate" />
+        </div>
+        <div class="field">
+          <label for="drcClosingDate">Closing Date</label>
+          <input type="date" id="drcClosingDate" />
+        </div>
+        <div class="field field-full">
+          <label for="drcDesc">Description</label>
+          <input type="text" id="drcDesc" placeholder="Description" />
         </div>
         <div class="field field-full" id="drcReasonWrap" style="display:none;">
           <label for="drcReason">Reason for Under Progress *</label>
