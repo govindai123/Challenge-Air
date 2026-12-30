@@ -151,6 +151,31 @@
     return apiPost(payload);
   }
 
+  function normalizeMaterialRows(rows) {
+    var knownRegs = {};
+    AIRCRAFT.forEach(function (a) { knownRegs[norm(a.reg)] = a.reg; });
+    return (rows || []).map(function (r) {
+      var ac = String(r.ac || '').trim();
+      var woNo = String(r.woNo || '').trim();
+      // Compensate for backend column-shift (A/C value landing in WO No. column).
+      if (!ac && knownRegs[norm(woNo)]) {
+        return {
+          date: r.date || '',
+          ac: woNo,
+          woNo: String(r.consumableReq || '').trim(),
+          consumableReq: r.qty || '',
+          qty: r.consumableAvail || '',
+          consumableAvail: r.consumableOrder || '',
+          consumableOrder: r.partReq || '',
+          partReq: r.partAvail || '',
+          partAvail: r.partOrder || '',
+          partOrder: ''
+        };
+      }
+      return r;
+    });
+  }
+
   async function loadAllData() {
     if (!hasBackend()) {
       buildDemoData();
@@ -166,7 +191,7 @@
       if (data && data.ok === false) throw new Error(data.error || 'Backend error');
       state.wo = Array.isArray(data.wo) ? data.wo : [];
       state.maintenance = Array.isArray(data.maintenance) ? data.maintenance : [];
-      state.material = Array.isArray(data.material) ? data.material : [];
+      state.material = normalizeMaterialRows(Array.isArray(data.material) ? data.material : []);
       state.stoppage = Array.isArray(data.stoppage) ? data.stoppage : [];
       state.meta = data.meta || null;
       // If backend doesn't maintain stoppage, derive it.
@@ -426,16 +451,17 @@
     var q = norm(($('matSearch').value || ''));
     var rows = getMaterialFor(state.selectedReg).filter(function (r) {
       if (!q) return true;
-      var hay = [r.date, r.woNo, r.consumableReq, r.consumableAvail, r.consumableOrder, r.partReq, r.partAvail, r.partOrder].join(' ').toLowerCase();
+      var hay = [r.date, r.ac, r.woNo, r.consumableReq, r.consumableAvail, r.consumableOrder, r.partReq, r.partAvail, r.partOrder].join(' ').toLowerCase();
       return hay.indexOf(q) !== -1;
     });
     var tbody = $('matTableBody');
     if (!rows.length) {
-      tbody.innerHTML = '<tr class="empty-row"><td colspan="9">No material records found for ' + esc(state.selectedReg) + '.</td></tr>';
+      tbody.innerHTML = '<tr class="empty-row"><td colspan="10">No material records found for ' + esc(state.selectedReg) + '.</td></tr>';
     } else {
       tbody.innerHTML = rows.map(function (r) {
         return '<tr>' +
           '<td>' + esc(niceDate(r.date)) + '</td>' +
+          '<td><strong>' + esc(r.ac || '') + '</strong></td>' +
           '<td class="mono">' + esc(r.woNo) + '</td>' +
           '<td>' + esc(r.consumableReq) + '</td>' +
           '<td>' + esc(r.qty) + '</td>' +

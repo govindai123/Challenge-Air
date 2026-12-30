@@ -64,19 +64,19 @@ var MAINT_HEADERS = [
 var MATERIAL_COL = {
   SLNO: 1,             // A - Sl. No.
   DATE: 2,             // B - Date
-  WO_NO: 3,            // C - AIESL WO. No.
-  AC: 0,               // no A/C column in the source sheet; inferred via WO No.
-  CONSUMABLE_REQ: 4,   // D - Consumable Req
-  QTY: 5,              // E - Qty
-  CONSUMABLE_AVAIL: 6, // F - Availablity Status (consumable)
-  CONSUMABLE_ORDER: 7, // G - Order Status (consumable)
-  PART_REQ: 8,         // H - Parts Req.
-  PART_AVAIL: 9,       // I - Availablity Status (part)
-  PART_ORDER: 10,      // J - Order Status (part)
-  ENTERED_BY: 11       // K - Entered By (added by dashboard)
+  AC: 3,               // C - A/C
+  WO_NO: 4,            // D - AIESL WO. No.
+  CONSUMABLE_REQ: 5,   // E - Consumable Req
+  QTY: 6,              // F - Qty
+  CONSUMABLE_AVAIL: 7, // G - Availablity Status (consumable)
+  CONSUMABLE_ORDER: 8, // H - Order Status (consumable)
+  PART_REQ: 9,         // I - Parts Req.
+  PART_AVAIL: 10,      // J - Availablity Status (part)
+  PART_ORDER: 11,      // K - Order Status (part)
+  ENTERED_BY: 12       // L - Entered By (added by dashboard)
 };
 var MATERIAL_HEADERS = [
-  'Sl. No.', 'Date', 'AIESL WO. No.', 'Consumable Req', 'Qty',
+  'Sl. No.', 'Date', 'A/C', 'AIESL WO. No.', 'Consumable Req', 'Qty',
   'Availablity Status', 'Order Status', 'Parts Req.',
   'Availablity Status', 'Order Status', 'Entered By'
 ];
@@ -528,6 +528,7 @@ function addMaterialRow_(rec, userId) {
   var slNo = Math.max(0, sh.getLastRow() - 1) + 1;
   row[MATERIAL_COL.SLNO - 1] = slNo;
   row[MATERIAL_COL.DATE - 1] = rec.date || '';
+  row[MATERIAL_COL.AC - 1] = rec.ac || '';
   row[MATERIAL_COL.WO_NO - 1] = rec.woNo || '';
   row[MATERIAL_COL.CONSUMABLE_REQ - 1] = rec.consumableReq || '';
   row[MATERIAL_COL.QTY - 1] = rec.qty || '';
