@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Challenge Air Dashboard - Frontend configuration
  * ------------------------------------------------
  * 1) Deploy apps-script/Code.gs as a Google Apps Script Web App (see README.md).
