@@ -1309,6 +1309,9 @@
     type = type === 'DRC' ? 'DRC' : 'WO';
     state.editingDrcNo = (type === 'DRC' && row && row.drcNo) ? String(row.drcNo) : '';
 
+    // Allow back-dated maintenance/DRC entries (no max date restriction).
+    $('maintDate').removeAttribute('max');
+    $('maintClosingDate').removeAttribute('max');
     $('maintDate').value = toDateInputValue(row && row.date) || isoDate(new Date());
     $('maintAc').value = (row && row.ac) || state.selectedReg;
     $('maintDesc').value = (row && row.description) || '';
