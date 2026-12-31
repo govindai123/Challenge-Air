@@ -351,7 +351,7 @@
       var csvWoDetails = settled[1].status === 'fulfilled' ? settled[1].value : null;
       // Expect { ok:true, wo:[], maintenance:[], material:[], stoppage:[] }
       if (data && data.ok === false) throw new Error(data.error || 'Backend error');
-      state.maintSchemaVersion = Number(data.maintSchemaVersion || 0);
+      state.maintSchemaVersion = Number(data.maintSchemaVersion || (data.apiVersion === 'CA-API-3-BACKDATED' ? 2 : 0));
       state.wo = Array.isArray(data.wo) ? data.wo : [];
       state.woDetails = (csvWoDetails !== null) ? csvWoDetails : normalizeWoDetailRows(state.wo);
       state.maintenance = normalizeMaintenanceRows(Array.isArray(data.maintenance) ? data.maintenance : [], state.maintSchemaVersion >= 2);

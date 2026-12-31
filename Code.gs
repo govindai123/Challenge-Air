@@ -20,6 +20,7 @@
  * adjust the COLUMN MAP section below.
  */
 
+var API_VERSION = 'CA-API-3-BACKDATED'; // Unique marker so the frontend can verify the live deployment.
 var SPREADSHEET_ID = '1447uALdcC3aiI-DKiDJ9PKLBvjbn1Mnv'; // Challenge Air.XLSX (works for bound or standalone scripts).
 var ONE_TIME_PASSWORD = '8888'; // First-login OTP. Admin must change it on first login.
 var USER_SAP_COL = 0; // 0 = auto-detect the "SAP No." column in the User tab by its header.
@@ -107,7 +108,7 @@ function doGet(e) {
       return jsonOut({ ok: true, data: payload });
     }
     if (action === 'ping') {
-      return jsonOut({ ok: true, message: 'Challenge Air dashboard API is running.' });
+      return jsonOut({ ok: true, apiVersion: API_VERSION, maintSchemaVersion: 2, message: 'Challenge Air dashboard API is running (' + API_VERSION + ').' });
     }
     return jsonOut({ ok: false, error: 'Unknown action. Use action=getAll.' });
   } catch (err) {
@@ -328,6 +329,7 @@ function getMeta_() {
 function getAllData_() {
   upgradeMaintenanceHeaders_();
   return {
+    apiVersion: API_VERSION,
     maintSchemaVersion: 2,
     wo: getWo_(),
     maintenance: getMaintenance_(),
@@ -643,6 +645,8 @@ function saveMaintenanceEntry_(rec, sap) {
   var woNo = str_(rec.woNo || '');
   var description = str_(rec.description || '');
   var reason = str_(rec.reason || '');
+  // Back-dated entries are allowed: issue/reported date and closing date are stored exactly
+  // as supplied by the admin (no "not in the future"/"not in the past" restriction).
   var date = str_(rec.date || '');
   var closingDate = str_(rec.closingDate || '');
   var rowNumber = Number(rec.rowNumber || 0);
