@@ -9,7 +9,7 @@
  */
 window.APP_CONFIG = {
   // Example: "https://script.google.com/macros/s/AKfycb.../exec"
-  API_BASE_URL: "https://script.google.com/macros/s/AKfycbwhf7dQe1Sot_61yelS8rLP8FQNtCTxTvZZpCiOW82RwrzXj48w2_ULKQIzapFaZJgKWg/exec",
+  API_BASE_URL: "https://script.google.com/macros/s/AKfycbxK3UXBX4aNfMRLTWon8yVPGSAhwPuKk_RRFeI3ytm1l33hCy4ToRmI64XmHUcsB-LlLg/exec",
 
   // Share link to the Google Sheet "Challenge Air.XLSX"
   SHEET_URL: "https://docs.google.com/spreadsheets/d/1447uALdcC3aiI-DKiDJ9PKLBvjbn1Mnv/edit",
