@@ -20,7 +20,7 @@
  * adjust the COLUMN MAP section below.
  */
 
-var API_VERSION = 'CA-API-3-BACKDATED'; // Unique marker so the frontend can verify the live deployment.
+var API_VERSION = 'CA-API-4-DATEWISE'; // Unique marker so the frontend can verify the live deployment.
 var SPREADSHEET_ID = '1447uALdcC3aiI-DKiDJ9PKLBvjbn1Mnv'; // Challenge Air.XLSX (works for bound or standalone scripts).
 var ONE_TIME_PASSWORD = '8888'; // First-login OTP. Admin must change it on first login.
 var USER_SAP_COL = 0; // 0 = auto-detect the "SAP No." column in the User tab by its header.
@@ -31,6 +31,7 @@ var TAB_WO = 'WO ';
 var TAB_MAINT = 'Maintenance';
 var TAB_MATERIAL = 'Material Information';
 var TAB_STOPPAGE = 'Work Stoppage';
+var TAB_DATEWISE = 'Date Wise Update';
 var TAB_USER = 'User';
 var USER_COL = {
   SAP: 0,  // auto-detected from a header containing "SAP" (override with USER_SAP_COL)
@@ -46,7 +47,7 @@ var WO_COL = {
   DATE: 3,         // C - Date
   CUSTOMER_REF: 4, // D - Customer Req. No./ Ref.
   WP_NO: 5,        // E - AIESL WP no.
-  WO_NO: 6,        // F - AIESL WO no. (JEU-0001, JET-0001, ...)
+  WO_NO: 6,        // F - AIESL WO no. (system-generated: AIESL/WO/JEU-0001, AIESL/WO/JET-0001, ...)
   COUNT: 4,        // D - Customer Req. No./Ref. (spec: "count the number in D column")
   SUBJECT: 7,      // G - Subject
   ISSUE_DATE: 8,   // H - Issue Date
@@ -98,6 +99,14 @@ var MATERIAL_HEADERS = [
   'Availablity Status', 'Order Status', 'Entered By'
 ];
 
+// Date-wise maintenance updates (open WO / open DRC until closed)
+var DATEWISE_HEADERS = [
+  'Date', 'A/C', 'Type', 'WO No.', 'DRC No.', 'Item Description',
+  'Maintenance Action', 'Status', 'Part Changed',
+  'Removed P/N', 'Removed S/N', 'Installed P/N', 'Installed S/N',
+  'Position/Location', 'Signed Off (User)', 'Updated At'
+];
+
 // -------------------- Web app entry points --------------------
 function doGet(e) {
   try {
@@ -108,7 +117,7 @@ function doGet(e) {
       return jsonOut({ ok: true, data: payload });
     }
     if (action === 'ping') {
-      return jsonOut({ ok: true, apiVersion: API_VERSION, maintSchemaVersion: 2, message: 'Challenge Air dashboard API is running (' + API_VERSION + ').' });
+      return jsonOut({ ok: true, apiVersion: API_VERSION, maintSchemaVersion: 2, dateWiseSchemaVersion: 1, message: 'Challenge Air dashboard API is running (' + API_VERSION + ').' });
     }
     return jsonOut({ ok: false, error: 'Unknown action. Use action=getAll.' });
   } catch (err) {
@@ -229,6 +238,11 @@ function doPost(e) {
       return jsonOut({ ok: true, drcNo: drc.drcNo, rowNumber: drc.rowNumber, created: drc.created });
     }
 
+    if (action === 'saveDateWise') {
+      var dw = saveDateWise_(body, userId);
+      return jsonOut({ ok: true, rowNumber: dw.rowNumber, created: dw.created, updated: dw.updated });
+    }
+
     if (action === 'rebuildStoppage') {
       rebuildWorkStoppageSheet_();
       return jsonOut({ ok: true });
@@ -316,7 +330,8 @@ function getMeta_() {
     [TAB_WO, 'WO'],
     [TAB_MAINT, 'MAINTENANCE'],
     [TAB_MATERIAL, 'MATERIAL'],
-    [TAB_STOPPAGE, 'WORK_STOPPAGE']
+    [TAB_STOPPAGE, 'WORK_STOPPAGE'],
+    [TAB_DATEWISE, 'DATEWISE']
   ];
   var tabs = {};
   tabKeys.forEach(function (pair) {
@@ -334,18 +349,49 @@ function getAllData_() {
     wo: getWo_(),
     maintenance: getMaintenance_(),
     material: getMaterial_(),
-    stoppage: getWorkStoppage_()
+    stoppage: getWorkStoppage_(),
+    dateWise: getDateWise_()
   };
+}
+
+/**
+ * System-generated AIESL WO number:
+ * AIESL/WO/JEU-0001, AIESL/WO/JET-0001, ... (sequence starts at 0001 per A/C).
+ * "JEU"/"JET" is derived from the A/C registration (2TJEU -> JEU, 2TJET -> JET).
+ */
+function woCodeForAc_(ac) {
+  var s = str_(ac).toUpperCase();
+  var tail = s.replace(/^2T/, '').replace(/[^A-Z]/g, '');
+  return tail.slice(0, 3) || 'WO';
+}
+
+function systemWoNo_(ac, seq) {
+  return 'AIESL/WO/' + woCodeForAc_(ac) + '-' + ('000' + Number(seq)).slice(-4);
+}
+
+function woSeqFromRaw_(rawWoNo) {
+  var m = String(rawWoNo || '').trim().match(/(\d+)\s*$/);
+  if (!m) return 0;
+  var n = parseInt(m[1], 10);
+  return isNaN(n) ? 0 : n;
 }
 
 function getWo_() {
   var rows = safeDataRows_(TAB_WO);
+  var maxSeq = {}; // per A/C sequence counter, starting at 0001
   return rows.map(function (r) {
+    var ac = str_(val_(r, WO_COL.AC));
+    var rawWoNo = str_(val_(r, WO_COL.WO_NO));
+    var key = norm_(ac) || '__none__';
+    var seq = Math.max(Number(maxSeq[key] || 0) + 1, woSeqFromRaw_(rawWoNo));
+    maxSeq[key] = seq;
+    var sysWoNo = ac ? systemWoNo_(ac, seq) : rawWoNo;
     return {
-      ac: str_(val_(r, WO_COL.AC)),
-      woNo: str_(val_(r, WO_COL.WO_NO)),
+      ac: ac,
+      woNo: sysWoNo,
+      rawWoNo: rawWoNo,
       count: val_(r, WO_COL.COUNT),
-      ref: str_(val_(r, WO_COL.WO_NO)),
+      ref: sysWoNo,
       slNo: val_(r, WO_COL.SLNO),
       date: str_(val_(r, WO_COL.DATE)),
       customerRef: str_(val_(r, WO_COL.CUSTOMER_REF)),
@@ -891,4 +937,91 @@ function installDailyStoppageTrigger() {
     if (t.getHandlerFunction() === 'rebuildWorkStoppageSheet_') ScriptApp.deleteTrigger(t);
   });
   ScriptApp.newTrigger('rebuildWorkStoppageSheet_').timeBased().everyDays(1).atHour(6).create();
+}
+
+// -------------------- Date Wise Update --------------------
+function getDateWise_() {
+  var sh = ensureSheet_(TAB_DATEWISE, DATEWISE_HEADERS);
+  var last = sh.getLastRow();
+  if (last < 2) return [];
+  var rows = sh.getRange(2, 1, last - 1, DATEWISE_HEADERS.length).getValues();
+  return rows.map(function (r, i) {
+    return {
+      rowNumber: i + 2,
+      date: str_(val_(r, 1)),
+      ac: str_(val_(r, 2)),
+      type: str_(val_(r, 3)),
+      woNo: str_(val_(r, 4)),
+      drcNo: str_(val_(r, 5)),
+      itemDescription: str_(val_(r, 6)),
+      action: str_(val_(r, 7)),
+      status: str_(val_(r, 8)),
+      partChanged: str_(val_(r, 9)),
+      removedPn: str_(val_(r, 10)),
+      removedSn: str_(val_(r, 11)),
+      installedPn: str_(val_(r, 12)),
+      installedSn: str_(val_(r, 13)),
+      position: str_(val_(r, 14)),
+      signedOff: str_(val_(r, 15)),
+      updatedAt: str_(val_(r, 16))
+    };
+  }).filter(function (r) { return r.date || r.ac || r.woNo || r.drcNo || r.action; });
+}
+
+/**
+ * Save a date-wise maintenance action for an open WO or an open DRC.
+ * The sign-off is always the server-verified admin SAP/user ID (never client-supplied).
+ */
+function saveDateWise_(body, sap) {
+  var sh = ensureSheet_(TAB_DATEWISE, DATEWISE_HEADERS);
+  sh.getRange(1, 1, 1, DATEWISE_HEADERS.length).setValues([DATEWISE_HEADERS]).setFontWeight('bold');
+  sh.setFrozenRows(1);
+
+  var rec = body.record || {};
+  var type = String(rec.type || '').toUpperCase() === 'DRC' ? 'DRC' : 'WO';
+  var ac = str_(rec.ac || '');
+  var refNo = str_(type === 'DRC' ? (rec.drcNo || '') : (rec.woNo || ''));
+  var date = str_(rec.date || isoNow_());
+  var action = str_(rec.action || '');
+  var status = String(rec.status || '').trim().toLowerCase() === 'closed' ? 'Closed' : 'Open';
+  var partChanged = String(rec.partChanged || '').trim().toLowerCase() === 'yes' ? 'Yes' : 'No';
+
+  if (!ac || !refNo) throw new Error('Select an open ' + (type === 'DRC' ? 'DRC' : 'Work Order') + ' to update.');
+  if (!date) throw new Error('Date is required.');
+  if (!action) throw new Error('Maintenance action is required.');
+
+  var partFields = partChanged === 'Yes' ? {
+    removedPn: str_(rec.removedPn || ''),
+    removedSn: str_(rec.removedSn || ''),
+    installedPn: str_(rec.installedPn || ''),
+    installedSn: str_(rec.installedSn || ''),
+    position: str_(rec.position || '')
+  } : { removedPn: '', removedSn: '', installedPn: '', installedSn: '', position: '' };
+
+  if (partChanged === 'Yes' &&
+      (!partFields.removedPn || !partFields.removedSn || !partFields.installedPn || !partFields.installedSn || !partFields.position)) {
+    throw new Error('When Part Changed is Yes, fill Removed P/N, Removed S/N, Installed P/N, Installed S/N and Position/Location.');
+  }
+
+  var now = Utilities.formatDate(new Date(), TIMEZONE, 'yyyy-MM-dd HH:mm:ss');
+  var values = [
+    date, ac, type,
+    type === 'WO' ? refNo : '',
+    type === 'DRC' ? refNo : '',
+    str_(rec.itemDescription || ''),
+    action, status, partChanged,
+    partFields.removedPn, partFields.removedSn,
+    partFields.installedPn, partFields.installedSn,
+    partFields.position,
+    sap, // server-verified login user ID sign-off
+    now
+  ];
+
+  var rowNumber = Number(rec.rowNumber || 0);
+  if (rowNumber >= 2 && rowNumber <= sh.getLastRow()) {
+    sh.getRange(rowNumber, 1, 1, DATEWISE_HEADERS.length).setValues([values]);
+    return { rowNumber: rowNumber, created: false, updated: 1 };
+  }
+  sh.appendRow(values);
+  return { rowNumber: sh.getLastRow(), created: true, updated: 0 };
 }
