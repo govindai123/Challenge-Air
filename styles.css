@@ -361,6 +361,14 @@ body.is-admin .admin-only-col { display: table-cell !important; }
   box-shadow: 0 4px 10px rgba(204, 62, 85, 0.22);
 }
 
+/* Date Wise update - Sky / Cyan */
+.nav-item[data-tab="datewise"] { background: #d6f0fb; color: #0b5e7a; border-color: #a9dff2; }
+.nav-item[data-tab="datewise"]:hover { background: #c3e8f8; color: #0b5e7a; border-color: #8bd3ee; }
+.nav-item.active[data-tab="datewise"] {
+  background: #0e7490; color: #ffffff; border-color: #0e7490; font-weight: 600;
+  box-shadow: 0 4px 10px rgba(14, 116, 144, 0.24);
+}
+
 /* 2) Deep dark background behind each tab - full screen immediately, never runs out on scroll */
 @supports selector(body:has(a)) {
   body:has(#tab-overview.active),    body:has(#tab-overview.active) .main    { background: #102d52; }
@@ -368,6 +376,7 @@ body.is-admin .admin-only-col { display: table-cell !important; }
   body:has(#tab-wo-details.active),  body:has(#tab-wo-details.active) .main  { background: #2e1a5e; }
   body:has(#tab-wo.active),          body:has(#tab-wo.active) .main          { background: #4a2c06; }
   body:has(#tab-maintenance.active), body:has(#tab-maintenance.active) .main { background: #0e3d26; }
+  body:has(#tab-datewise.active),    body:has(#tab-datewise.active) .main    { background: #083344; }
   body:has(#tab-stoppage.active),    body:has(#tab-stoppage.active) .main    { background: #4c1322; }
 }
 
@@ -384,6 +393,7 @@ body.is-admin .admin-only-col { display: table-cell !important; }
   #tab-wo-details.active  { background: #2e1a5e; }
   #tab-wo.active          { background: #4a2c06; }
   #tab-maintenance.active { background: #0e3d26; }
+  #tab-datewise.active    { background: #083344; }
   #tab-stoppage.active    { background: #4c1322; }
   @media (max-width: 700px) {
     .tab-panel { padding: 16px 14px; border-radius: 14px; min-height: calc(100vh - 110px); }
@@ -396,6 +406,7 @@ body.is-admin .admin-only-col { display: table-cell !important; }
 #tab-wo-details .page-head > div > .eyebrow  { color: #c4b5fd; }
 #tab-wo .page-head > div > .eyebrow          { color: #fbbf24; }
 #tab-maintenance .page-head > div > .eyebrow { color: #6ee7b7; }
+#tab-datewise .page-head > div > .eyebrow    { color: #67e8f9; }
 #tab-stoppage .page-head > div > .eyebrow    { color: #fda4af; }
 
 .tab-panel > .page-head .page-title { color: #ffffff; }

@@ -20,7 +20,7 @@
  * adjust the COLUMN MAP section below.
  */
 
-var API_VERSION = 'CA-API-4-DATEWISE'; // Unique marker so the frontend can verify the live deployment.
+var API_VERSION = 'CA-API-4-DATEWISE-2'; // Unique marker so the frontend can verify the live deployment.
 var SPREADSHEET_ID = '1447uALdcC3aiI-DKiDJ9PKLBvjbn1Mnv'; // Challenge Air.XLSX (works for bound or standalone scripts).
 var ONE_TIME_PASSWORD = '8888'; // First-login OTP. Admin must change it on first login.
 var USER_SAP_COL = 0; // 0 = auto-detect the "SAP No." column in the User tab by its header.
@@ -51,7 +51,9 @@ var WO_COL = {
   COUNT: 4,        // D - Customer Req. No./Ref. (spec: "count the number in D column")
   SUBJECT: 7,      // G - Subject
   ISSUE_DATE: 8,   // H - Issue Date
-  START_DATE: 9    // I - Actual work start Date
+  START_DATE: 9,   // I - Actual work start Date
+  PLANNED_END: 10, // J - Planned End Date
+  END_DATE: 11     // K - Actual End Date (updated from Date Wise update when Closed)
 };
 
 // Aligned to the live "Maintenance" tab of Challenge Air.XLSX:
@@ -240,7 +242,7 @@ function doPost(e) {
 
     if (action === 'saveDateWise') {
       var dw = saveDateWise_(body, userId);
-      return jsonOut({ ok: true, rowNumber: dw.rowNumber, created: dw.created, updated: dw.updated });
+      return jsonOut({ ok: true, rowNumber: dw.rowNumber, created: dw.created, updated: dw.updated, propagated: dw.propagated || null });
     }
 
     if (action === 'rebuildStoppage') {
@@ -398,7 +400,8 @@ function getWo_() {
       wpNo: str_(val_(r, WO_COL.WP_NO)),
       subject: str_(val_(r, WO_COL.SUBJECT)),
       issueDate: str_(val_(r, WO_COL.ISSUE_DATE)),
-      startDate: str_(val_(r, WO_COL.START_DATE))
+      startDate: str_(val_(r, WO_COL.START_DATE)),
+      actualEndDate: str_(val_(r, WO_COL.END_DATE))
     };
   }).filter(function (r) { return r.ac || r.woNo; });
 }
@@ -416,6 +419,7 @@ function getMaintenance_() {
       drcStatus: str_(val_(r, MAINT_COL.DRC_STATUS)),
       reason: str_(val_(r, MAINT_COL.REASON)),
       closingDate: str_(val_(r, MAINT_COL.CLOSING_DATE)),
+      remarks: str_(val_(r, MAINT_COL.REMARKS)),
       signedOff: str_(val_(r, MAINT_COL.SIGNED_OFF)),
       rowNumber: i + 2 // 1-based Google Sheet row number, used for admin inline updates
     };
@@ -1018,10 +1022,90 @@ function saveDateWise_(body, sap) {
   ];
 
   var rowNumber = Number(rec.rowNumber || 0);
+  var saved;
   if (rowNumber >= 2 && rowNumber <= sh.getLastRow()) {
     sh.getRange(rowNumber, 1, 1, DATEWISE_HEADERS.length).setValues([values]);
-    return { rowNumber: rowNumber, created: false, updated: 1 };
+    saved = { rowNumber: rowNumber, created: false, updated: 1 };
+  } else {
+    sh.appendRow(values);
+    saved = { rowNumber: sh.getLastRow(), created: true, updated: 0 };
   }
-  sh.appendRow(values);
-  return { rowNumber: sh.getLastRow(), created: true, updated: 0 };
+
+  // Only a Closed date-wise update propagates to the WO and Maintenance tabs.
+  // WO Details: Actual End Date (WO tab col K) = date of maintenance activity.
+  // Maintenance Records: Closing Date (col H) = date of activity, Remarks (col L) =
+  // closing maintenance action (only this closing entry, not every date-wise entry),
+  // and the WO/DRC status is set to Closed.
+  if (status === 'Closed') {
+    saved.propagated = propagateDateWiseClosure_(type, ac, refNo, date, action, sap);
+  }
+  return saved;
+}
+
+function woCanonFromRaw_(ac, rawWoNo) {
+  var s = str_(rawWoNo).trim();
+  if (!s) return '';
+  var seq = woSeqFromRaw_(s);
+  if (!seq) return s;
+  return systemWoNo_(ac, seq);
+}
+
+function woNosEquivalent_(ac1, wo1, ac2, wo2) {
+  var a = woCanonFromRaw_(ac1, wo1);
+  var b = woCanonFromRaw_(ac2, wo2);
+  return !!a && !!b && norm_(a) === norm_(b);
+}
+
+function propagateDateWiseClosure_(type, ac, refNo, date, action, sap) {
+  var result = { woRows: 0, maintRows: 0 };
+  var targetWo = type === 'WO' ? woCanonFromRaw_(ac, refNo) : '';
+
+  if (type === 'WO') {
+    var woSh = sheet_(TAB_WO);
+    var woLast = woSh.getLastRow();
+    if (woLast >= 2) {
+      var woRows = woSh.getRange(2, 1, woLast - 1, Math.max(woSh.getLastColumn(), WO_COL.END_DATE)).getValues();
+      var maxSeq = {};
+      for (var i = 0; i < woRows.length; i++) {
+        var rowAc = str_(val_(woRows[i], WO_COL.AC));
+        var raw = str_(val_(woRows[i], WO_COL.WO_NO));
+        var key = norm_(rowAc) || '__none__';
+        var seq = Math.max(Number(maxSeq[key] || 0) + 1, woSeqFromRaw_(raw));
+        maxSeq[key] = seq;
+        var sysWo = rowAc ? systemWoNo_(rowAc, seq) : raw;
+        var matches = (!!targetWo && norm_(sysWo) === norm_(targetWo)) ||
+          (norm_(rowAc) === norm_(ac) && woNosEquivalent_(rowAc, raw, ac, refNo));
+        if (matches) {
+          woSh.getRange(i + 2, WO_COL.END_DATE).setValue(date);
+          result.woRows++;
+        }
+      }
+    }
+  }
+
+  upgradeMaintenanceHeaders_();
+  var mSh = sheet_(TAB_MAINT);
+  var mLast = mSh.getLastRow();
+  if (mLast >= 2) {
+    var mRows = mSh.getRange(2, 1, mLast - 1, MAINT_HEADERS.length).getValues();
+    for (var j = 0; j < mRows.length; j++) {
+      var row = mRows[j];
+      var rowAcM = str_(val_(row, MAINT_COL.AC));
+      if (norm_(rowAcM) !== norm_(ac)) continue;
+      var isDrc = maintRowHasDrc_(row);
+      if (type === 'DRC') {
+        if (!isDrc || norm_(str_(val_(row, MAINT_COL.DRC_NO))) !== norm_(refNo)) continue;
+        mSh.getRange(j + 2, MAINT_COL.DRC_STATUS).setValue('Closed');
+      } else {
+        if (isDrc) continue;
+        if (!woNosEquivalent_(rowAcM, str_(val_(row, MAINT_COL.WO_NO)), ac, refNo)) continue;
+        mSh.getRange(j + 2, MAINT_COL.STATUS).setValue('Closed');
+      }
+      mSh.getRange(j + 2, MAINT_COL.CLOSING_DATE).setValue(date);
+      mSh.getRange(j + 2, MAINT_COL.REMARKS).setValue(action);
+      if (sap) mSh.getRange(j + 2, MAINT_COL.SIGNED_OFF).setValue(sap);
+      result.maintRows++;
+    }
+  }
+  return result;
 }

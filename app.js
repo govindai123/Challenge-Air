@@ -54,9 +54,9 @@
       { ac: '2TJET', woNo: 'AIESL/WO/JET-0003', ref: 'WO-103', note: 'Issued' }
     ];
     state.woDetails = [
-      { slNo: 1, ac: '2TJEU', date: '2026-11-24', customerRef: '35160-1', wpNo: 'ISO-004761-26', woNo: 'AIESL/WO/JEU-0001', subject: 'Engine borescope inspection', issueDate: '2026-11-24', startDate: '2026-11-26' },
-      { slNo: 2, ac: '2TJEU', date: '2026-12-02', customerRef: 'ADDITIONAL', wpNo: 'ISO-004790-27', woNo: 'AIESL/WO/JEU-0005', subject: 'Additional ballast placement as per customer mail', issueDate: '2026-12-02', startDate: '2026-12-02' },
-      { slNo: 3, ac: '2TJET', date: '2026-11-24', customerRef: 'WO/USWC#:1/78', wpNo: 'ISO-004790-26', woNo: 'AIESL/WO/JET-0001', subject: 'Re-preservation and maintenance requirements (Engine 1)', issueDate: '', startDate: '' }
+      { slNo: 1, ac: '2TJEU', date: '2026-11-24', customerRef: '35160-1', wpNo: 'ISO-004761-26', woNo: 'AIESL/WO/JEU-0001', subject: 'Engine borescope inspection', issueDate: '2026-11-24', startDate: '2026-11-26', actualEndDate: '' },
+      { slNo: 2, ac: '2TJEU', date: '2026-12-02', customerRef: 'ADDITIONAL', wpNo: 'ISO-004790-27', woNo: 'AIESL/WO/JEU-0005', subject: 'Additional ballast placement as per customer mail', issueDate: '2026-12-02', startDate: '2026-12-02', actualEndDate: '' },
+      { slNo: 3, ac: '2TJET', date: '2026-11-24', customerRef: 'WO/USWC#:1/78', wpNo: 'ISO-004790-26', woNo: 'AIESL/WO/JET-0001', subject: 'Re-preservation and maintenance requirements (Engine 1)', issueDate: '', startDate: '', actualEndDate: '' }
     ];
     state.maintSchemaVersion = 2;
     state.maintenance = [
@@ -250,7 +250,8 @@
         woNo: r.woNo || '',
         subject: r.subject || '',
         issueDate: r.issueDate || '',
-        startDate: r.startDate || ''
+        startDate: r.startDate || '',
+        actualEndDate: r.actualEndDate || ''
       };
     }), 'ac', 'woNo');
   }
@@ -308,6 +309,7 @@
     var cSub = findCol(function (h) { return h === 'subject'; }, 6);
     var cIss = findCol(function (h) { return h.indexOf('issuedate') !== -1; }, 7);
     var cStart = findCol(function (h) { return h.indexOf('startdate') !== -1; }, 8);
+    var cEnd = findCol(function (h) { return h.indexOf('enddate') !== -1 && h.indexOf('planned') === -1; }, 10);
 
     var out = [];
     for (var r = 1; r < grid.length; r++) {
@@ -322,7 +324,8 @@
         woNo: cell(cWo),
         subject: cell(cSub),
         issueDate: cell(cIss),
-        startDate: cell(cStart)
+        startDate: cell(cStart),
+        actualEndDate: cell(cEnd)
       };
       if (!rec.ac && !rec.woNo && !rec.subject && !rec.customerRef) continue;
       if (norm(rec.ac) === 'ac' && norm(rec.woNo).indexOf('wo no') !== -1) continue; // repeated header row
@@ -364,6 +367,7 @@
         drcStatus: r.drcNo || '',
         description: r.drcStatus || '',
         closingDate: r.reason || '',
+        remarks: r.remarks || '',
         reason: '',
         signedOff: r.signedOff || '',
         rowNumber: r.rowNumber
@@ -723,6 +727,7 @@
           '<td>' + esc(r.subject) + '</td>' +
           '<td>' + esc(niceDate(r.issueDate)) + '</td>' +
           '<td>' + esc(niceDate(r.startDate)) + '</td>' +
+          '<td>' + esc(niceDate(r.actualEndDate)) + '</td>' +
         '</tr>';
       }).join('');
     }
@@ -734,12 +739,12 @@
     var q = norm(($('maintSearch').value || ''));
     var rows = getMaintFor(state.selectedReg).filter(function (r) {
       if (!q) return true;
-      var hay = [r.ac, r.date, r.woNo, r.description, r.status, r.closingDate, r.drcNo, r.drcStatus, r.reason, r.signedOff].join(' ').toLowerCase();
+      var hay = [r.ac, r.date, r.woNo, r.description, r.status, r.closingDate, r.drcNo, r.drcStatus, r.reason, r.remarks, r.signedOff].join(' ').toLowerCase();
       return hay.indexOf(q) !== -1;
     });
     var tbody = $('maintTableBody');
     if (!rows.length) {
-      tbody.innerHTML = '<tr class="empty-row"><td colspan="' + (state.isAdmin ? 11 : 10) + '">No maintenance records found for ' + esc(state.selectedReg) + '.</td></tr>';
+      tbody.innerHTML = '<tr class="empty-row"><td colspan="' + (state.isAdmin ? 12 : 11) + '">No maintenance records found for ' + esc(state.selectedReg) + '.</td></tr>';
     } else {
       tbody.innerHTML = rows.map(function (r) {
         // A single line is EITHER a WO or a DRC - never show both on one line.
@@ -754,6 +759,7 @@
           '<td class="mono">' + (isDrc ? esc(r.drcNo || '—') : '—') + '</td>' +
           '<td>' + (isDrc ? statusPill(r.drcStatus) : '<span class="pill pill-gray">—</span>') + '</td>' +
           '<td>' + esc(r.reason || '') + '</td>' +
+          '<td>' + esc(r.remarks || '') + '</td>' +
           '<td>' + esc(r.signedOff || '') + '</td>' +
           '<td class="admin-only-col"><button type="button" class="btn btn-ghost btn-small" data-edit-maint="' + esc(r.rowNumber || '') + '">Edit</button></td>' +
         '</tr>';
@@ -838,7 +844,7 @@
     });
 
     if (!rows.length) {
-      tbody.innerHTML = '<tr class="empty-row"><td colspan="' + (state.isAdmin ? 15 : 14) + '">No date-wise updates found for ' + esc(state.selectedReg) + '.</td></tr>';
+      tbody.innerHTML = '<tr class="empty-row"><td colspan="' + (state.isAdmin ? 14 : 13) + '">No date-wise updates found for ' + esc(state.selectedReg) + '.</td></tr>';
     } else {
       tbody.innerHTML = rows.map(function (r) {
         var isDrc = String(r.type || '').toUpperCase() === 'DRC';
@@ -847,7 +853,6 @@
         return '<tr>' +
           '<td>' + esc(niceDate(r.date)) + '</td>' +
           '<td><strong>' + esc(r.ac || '') + '</strong></td>' +
-          '<td>' + esc(isDrc ? 'DRC' : 'WO') + '</td>' +
           '<td class="mono">' + esc(refNo) + '</td>' +
           '<td>' + esc(r.itemDescription || '') + '</td>' +
           '<td>' + esc(r.action || '') + '</td>' +
@@ -965,6 +970,33 @@
     syncDateWisePartFields();
   }
 
+  function propagateDateWiseClosureLocal(rec) {
+    if (norm(rec.status) !== 'closed') return;
+    var targetWo = rec.type === 'WO' ? canonicalWoNo(rec.woNo) : '';
+    if (rec.type === 'WO') {
+      [state.woDetails, state.wo].forEach(function (list) {
+        (list || []).forEach(function (r) {
+          if (norm(r.ac) === norm(rec.ac) && canonicalWoNo(r.woNo || r.ref || '') === targetWo) {
+            r.actualEndDate = rec.date;
+          }
+        });
+      });
+    }
+    (state.maintenance || []).forEach(function (r) {
+      if (norm(r.ac) !== norm(rec.ac)) return;
+      if (rec.type === 'DRC') {
+        if (!isDrcRow(r) || norm(r.drcNo) !== norm(rec.drcNo)) return;
+        r.drcStatus = 'Closed';
+      } else {
+        if (isDrcRow(r) || canonicalWoNo(r.woNo) !== targetWo) return;
+        r.status = 'Closed';
+      }
+      r.closingDate = rec.date;
+      r.remarks = rec.action;
+      r.signedOff = rec.signedOff || state.adminUser || '';
+    });
+  }
+
   async function handleDateWiseSave(e) {
     e.preventDefault();
     if (!ensureAdmin()) return;
@@ -1037,6 +1069,7 @@
           var nextRow = state.dateWise.reduce(function (m, r) { return Math.max(m, Number(r.rowNumber) || 1); }, 1) + 1;
           state.dateWise.unshift(Object.assign({}, record, { rowNumber: nextRow, signedOff: state.adminUser || '' }));
         }
+        propagateDateWiseClosureLocal(record);
         renderAll();
       }
       state.editingDateWiseRow = 0;
